@@ -1,2 +1,2 @@
-# BlinkaPedal_Arduino
+# Blinka Pedal
 Arduino guitar effects pedal based around the Raspberry Pi Pico 2 and the TLC320AIC3204
