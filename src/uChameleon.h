@@ -26,10 +26,6 @@
 #define CHANNEL_COUNT 1
 #endif
 
-#ifndef POT_COUNT
-#define POT_COUNT 3
-#endif
-
 #ifndef BUFFER_COUNT
 #define BUFFER_COUNT 6
 #endif
@@ -107,8 +103,11 @@ public:
     Switch switch0;
     Switch switch1;
 
+    float getPot(size_t index);
+
 protected:
     void updateCodec();
+    void updatePots();
 
 private:
     I2S _i2s;
@@ -121,7 +120,7 @@ private:
     float _level = 1.0;
     bool _needs_update = true;
 
-
+    float _pots[6];
 
 }
 

@@ -185,6 +185,28 @@ void uChameleon::updateCodec()
     digitalWrite(_PIN_BYPASS, !_bypass);
 };
 
+void uChameleon::updatePots()
+{
+    for (size_t i = 0; i < 3; i++) {
+        _pots[i] = (float) analogRead(_PIN_ADC0 + i) / __UINT32_MAX__;
+    }
+
+    digitalWrite(_PIN_ADC_MUX, HIGH);
+    delay(1);
+
+    for (size_t i = 0; i < 3; i++) {
+        _pots[3 + i] = (float) analogRead(_PIN_ADC0 + i) / __UINT32_MAX__;
+    }
+
+    digitalWrite(_PIN_ADC_MUX, LOW);
+};
+
+float uChameleon::getPot(size_t index)
+{
+    index %= 6;
+    return _pots[index];
+};
+
 void uChameleon::setMix(float value)
 {
     value = constrain(value, 0.0, 1.0);
@@ -264,7 +286,8 @@ void uChameleon::update()
 
 void uChameleon::updateControls(size_t samples)
 {
-    // Update switches
+    // Update controls
+    updatePots();
     button0.update();
     button1.update();
     switch0.update();
