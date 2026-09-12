@@ -1,0 +1,156 @@
+// SPDX-FileCopyrightText: Copyright (c) 2026 Cooper Dalrymple
+//
+// SPDX-License-Identifier: GPLv3
+
+#ifndef _UCHAMELEON_H
+#define _UCHAMELEON_H
+
+#include "Arduino.h"
+#include <I2S.h>
+#include <TLV320AIC3204.h>
+#include <Wire.h>
+
+#include "Switch.h"
+
+// Audio Configuration
+
+#ifndef SAMPLE_RATE
+#define SAMPLE_RATE 48000
+#endif
+
+#ifndef BIT_DEPTH
+#define BIT_DEPTH 32
+#endif
+
+#ifndef CHANNEL_COUNT
+#define CHANNEL_COUNT 1
+#endif
+
+#ifndef POT_COUNT
+#define POT_COUNT 3
+#endif
+
+#ifndef BUFFER_COUNT
+#define BUFFER_COUNT 6
+#endif
+
+#ifndef BUFFER_SIZE
+#define BUFFER_SIZE 512
+#endif
+
+#ifndef CONTROL_RATE
+#define CONTROL_RATE 16 // hz
+#endif
+
+#define _MAX_WORD_VALUE ((1 << ((sizeof(int32_t) * 8) - 1)) - 1)
+
+// Pin Configuration
+
+#define _PIN_UART_TX 0
+#define _PIN_UART_RX 1
+
+#define _PIN_STEMMA_SDA 2
+#define _PIN_STEMMA_SCL 3
+
+#define _PIN_RST 4
+#define _PIN_MCLK 5
+#define _PIN_BCLK 6
+#define _PIN_WCLK 7
+#define _PIN_DOUT 8
+#define _PIN_DIN 9
+
+#define _PIN_BYPASS 10
+
+#define _PIN_BTN0 12
+#define _PIN_BTN1 13
+
+#define _PIN_SW0 14
+#define _PIN_SW1 15
+
+#define _PIN_LED0 16
+#define _PIN_LED1 17
+
+#define _PIN_SDA 20
+#define _PIN_SCL 21
+
+#define _PIN_ADC_MUX 22
+#define _PIN_ADC0 26
+#define _PIN_ADC1 27
+#define _PIN_ADC2 28
+
+#define _ADC_BIT_DEPTH (sizeof(uint16_t) * 8)
+
+#define _PWM_FREQUENCY 100000
+
+#define _I2C_WIRE Wire
+#define _I2C_SPEED 1000000 // fast mode plus
+
+#define _UART_SERIAL_PORT Serial
+
+class uChameleon
+{
+
+public:
+    uChameleon();
+    bool begin();
+
+    void setMix(float value);
+    void setLevel(float value);
+    void setBypass(bool value);
+    bool isBypassed();
+
+    void update();
+    void updateControls(size_t samples);
+
+    TLV320AIC3204 codec;
+
+    Switch button0;
+    Switch button1;
+    Switch switch0;
+    Switch switch1;
+
+protected:
+    void updateCodec();
+
+private:
+    I2S _i2s;
+
+    bool _active = false;
+    bool _running = false;
+
+    bool _bypass = true;
+    float _mix = 0.0;
+    float _level = 1.0;
+    bool _needs_update = true;
+
+
+
+}
+
+// User Functions
+void updateControl(size_t samples);
+void updateAudio(float *l, float *r);
+
+// Global Instance
+extern uChameleon uchameleon;
+
+extern void loop();
+
+#ifndef SINGLE_CORE
+extern bool core1_separate_stack;
+extern void setup1();
+extern void loop1();
+#endif
+
+
+#define RECIP_SAMPLE_RATE (1.0 / SAMPLE_RATE)
+
+extern float global_rate_scale, global_W_scale;
+extern uint8_t global_tick;
+static void control_tick(size_t samples) {
+    global_rate_scale = (float)samples * RECIP_SAMPLE_RATE;
+    global_W_scale = (2.0 * PI) * RECIP_SAMPLE_RATE;
+    global_tick++;
+};
+
+#endif
