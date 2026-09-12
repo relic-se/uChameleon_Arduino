@@ -241,18 +241,18 @@ void uChameleon::update()
         count++;
 
         // Convert integer words to float values
-        l = constrain((float) l_word / _MAX_WORD_VALUE, -1.0, 1.0);
+        l = constrain((float) l_word / __INT32_MAX__, -1.0, 1.0);
         if (CHANNEL_COUNT > 1) {
-            r = constrain((float) r_word / _MAX_WORD_VALUE, -1.0, 1.0);
+            r = constrain((float) r_word / __INT32_MAX__, -1.0, 1.0);
         }
 
         // Process audio through user code
         updateAudio(&l, &r);
 
         // Convert float values to integer words
-        l_word = (uint32_t)(constrain(l, -1.0, 1.0) * _MAX_WORD_VALUE);
+        l_word = (uint32_t)(constrain(l, -1.0, 1.0) * __INT32_MAX__);
         if (CHANNEL_COUNT > 1) {
-            r_word = (uint32_t)(constrain(r, -1.0, 1.0) * _MAX_WORD_VALUE);
+            r_word = (uint32_t)(constrain(r, -1.0, 1.0) * __INT32_MAX__);
         }
 
         // Send left and right samples to output buffer

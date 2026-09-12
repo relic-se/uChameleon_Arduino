@@ -42,8 +42,6 @@
 #define CONTROL_RATE 16 // hz
 #endif
 
-#define _MAX_WORD_VALUE ((1 << ((sizeof(int32_t) * 8) - 1)) - 1)
-
 // Pin Configuration
 
 #define _PIN_UART_TX 0
