@@ -14,6 +14,8 @@ void setup(void) {
     Serial.println("Failed to initiate device");
     while (1);
   }
+
+  uchameleon.setMix(1.0);
 }
 
 void updateControl(size_t samples) {
@@ -32,6 +34,6 @@ void updateControl(size_t samples) {
   }
 }
 
-void updateAudio(int16_t *l, int16_t *r) {
+void updateAudio(float *l, float *r) {
   // Audio processing goes here
 }
