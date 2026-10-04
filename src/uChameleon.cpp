@@ -58,7 +58,7 @@ uChameleon::uChameleon() :
     _i2s.setFrequency(SAMPLE_RATE);
     _i2s.setBitsPerSample(BIT_DEPTH);
     _i2s.setStereo(CHANNEL_COUNT > 1);
-    _i2s.setBuffers(BUFFER_COUNT, BUFFER_SIZE / sizeof(uint32_t))
+    _i2s.setBuffers(BUFFER_COUNT, BUFFER_SIZE / sizeof(uint32_t));
 
     pinMode(_PIN_BYPASS, OUTPUT);
     digitalWrite(_PIN_BYPASS, LOW);

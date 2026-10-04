@@ -79,7 +79,7 @@
 #define _I2C_WIRE Wire
 #define _I2C_SPEED 1000000 // fast mode plus
 
-#define _UART_SERIAL_PORT Serial
+#define _UART_SERIAL_PORT Serial1
 
 class uChameleon
 {
@@ -114,6 +114,7 @@ private:
 
     bool _active = false;
     bool _running = false;
+    size_t _control_timer = 0;
 
     bool _bypass = true;
     float _mix = 0.0;
@@ -122,7 +123,7 @@ private:
 
     float _pots[6];
 
-}
+};
 
 // User Functions
 void updateControl(size_t samples);
