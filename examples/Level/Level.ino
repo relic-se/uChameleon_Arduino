@@ -7,7 +7,7 @@
 #define BUFFER_LENGTH (BUFFER_SIZE / sizeof(float))
 
 float buffer[BUFFER_LENGTH];
-size_t index = 0;
+size_t buffer_index = 0;
 
 void setup(void) {
   Serial.begin(115200);
@@ -36,7 +36,7 @@ void updateControl(size_t samples) {
   float rms = 0.0;
   float sample;
   for (size_t i = 0; i < BUFFER_LENGTH; i++) {
-    sample = buffer[index] - mean;
+    sample = buffer[i] - mean;
     rms += sample * sample;
   }
   rms /= BUFFER_LENGTH;
@@ -47,6 +47,6 @@ void updateControl(size_t samples) {
 }
 
 void updateAudio(float *l, float *r) {
-  buffer[index] = &l;
-  index = (index + 1) % BUFFER_LENGTH;
+  buffer[buffer_index] = *l;
+  buffer_index = (buffer_index + 1) % BUFFER_LENGTH;
 }
