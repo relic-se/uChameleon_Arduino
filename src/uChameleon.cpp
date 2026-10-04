@@ -14,7 +14,7 @@ void loop()
     #ifdef SINGLE_CORE
     uchameleon.update();
     #else
-    MIDI.read(); // Read MIDI UART messages
+    // MIDI.read(); // Read MIDI UART messages
     while (rp2040.fifo.available()) {
         uchameleon.updateControls(rp2040.fifo.pop());
     }
@@ -298,7 +298,7 @@ void uChameleon::updateControls(size_t samples)
 
     #ifdef SINGLE_CORE
     // Read MIDI UART messages
-    MIDI.read();
+    // MIDI.read();
     #endif
 
     // Run user control code
