@@ -194,13 +194,16 @@ void uChameleon::updateCodec()
         codec.setRightDACVolume(dac_volume);
     }
 
+    // The passthrough volume only reaches -30.1 dB and has no mute setting,
+    // so the dry signal is silenced by disconnecting it from the line output.
+    bool dry_muted = !_bypass && (_mix >= 0.99 || _level <= 0.01);
     float input_volume = 0.0;
-    if (!_bypass && _mix >= 0.99) {
-        input_volume = -99.9;
-    } else if (!_bypass) {
+    if (!_bypass && !dry_muted) {
         input_volume = -30.1 * (1.0 - min(2.0 - _mix * 2.0, 1.0) * _level);
     }
+    if (dry_muted) codec.disableLeftInputtoLeftLineOutput();
     codec.setLeftInputPassthroughVolume(input_volume);
+    if (!dry_muted) codec.enableLeftInputtoLeftLineOutput();
 
     digitalWrite(_PIN_BYPASS, !_bypass);
 };
