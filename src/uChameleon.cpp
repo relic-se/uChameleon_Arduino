@@ -93,7 +93,7 @@ void uChameleon::configure()
     _i2s.setFrequency(SAMPLE_RATE);
     _i2s.setBitsPerSample(BIT_DEPTH);
     _i2s.setStereo(CHANNEL_COUNT > 1);
-    _i2s.setBuffers(BUFFER_COUNT, BUFFER_SIZE / sizeof(uint32_t));
+    _i2s.setBuffers(BUFFER_COUNT, BUFFER_SIZE / sizeof(int32_t));
 };
 
 bool uChameleon::begin()
@@ -284,7 +284,9 @@ void uChameleon::update()
     if (_control_timer >= SAMPLE_RATE / CONTROL_RATE) {
         // Update control logic
         #ifndef SINGLE_CORE
-        rp2040.fifo.push(_control_timer); // trigger on core0
+        // Trigger on core0. Never block the audio core: if core0 has fallen
+        // behind and the FIFO is full, this control update is skipped.
+        rp2040.fifo.push_nb(_control_timer);
         #else
         updateControls(_control_timer);
         #endif
@@ -292,11 +294,25 @@ void uChameleon::update()
         _control_timer = 0;
     }
 
-    // Fill buffer
     size_t count = 0;
+
+    // If this core fell behind, the output ran dry while input piled up.
+    // Processing that backlog would leave it queued in the output for good,
+    // heard as extra latency, so drop it instead.
+    size_t backlog = _i2s.available() / _FRAME_BYTES;
+    if (backlog > _MAX_BACKLOG_FRAMES) {
+        int32_t l_drop, r_drop;
+        for (backlog -= _BUFFER_FRAMES; backlog > 0; backlog--) {
+            if (!_i2s.read32(&l_drop, &r_drop)) break;
+            count++;
+        }
+    }
+
+    // Fill buffer
+    size_t limit = count + _BUFFER_FRAMES;
     int32_t l_word = 0, r_word = 0;
     float l = 0.0, r = 0.0;
-    while (count < BUFFER_SIZE && _i2s.available()) {
+    while (count < limit && _i2s.available() >= (int) _FRAME_BYTES) {
         // Read left and right samples from input buffer
         if (!_i2s.read32(&l_word, &r_word)) continue;
         count++;
