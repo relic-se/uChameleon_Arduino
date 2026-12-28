@@ -75,6 +75,9 @@
 #define _PIN_SDA 20
 #define _PIN_SCL 21
 
+// Main clock of the codec as a multiple of the sample rate (12.288 MHz at 48 kHz)
+#define _MCLK_MULTIPLIER 256
+
 #define _PIN_ADC_MUX 22
 #define _PIN_ADC0 26
 #define _PIN_ADC1 27

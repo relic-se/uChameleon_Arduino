@@ -4,6 +4,9 @@
 
 #include "uChameleon.h"
 
+#include <numeric>
+#include <pico/stdlib.h>
+
 uChameleon uchameleon;
 
 float global_rate_scale = 0.0, global_W_scale = 0.0;
@@ -57,13 +60,45 @@ uChameleon::uChameleon() :
     digitalWrite(_PIN_ADC_MUX, LOW);
 };
 
+// With a main clock, arduino-pico divides the system clock by whole numbers
+// only, so that MCLK, BCLK and LRCLK stay locked to each other. The system
+// clock therefore has to be a multiple of the clocks of both PIO programs or
+// the sample rate ends up well off (50 kHz instead of 48 kHz with the clock
+// chosen by I2S::setSysClk at 32-bit). An exact multiple is usually not
+// possible with the system PLL, so the nearest clock above it is used: at
+// 48 kHz this is 147.6 MHz, which gives a sample rate of 48046.875 Hz (+0.1%).
+static bool setAudioSysClk()
+{
+    const uint32_t mclk_pio = (uint32_t) SAMPLE_RATE * _MCLK_MULTIPLIER * 2;
+    const uint32_t bclk_pio = (uint32_t) SAMPLE_RATE * BIT_DEPTH * 2 * 4;
+    const uint64_t unit = std::lcm((uint64_t) mclk_pio, (uint64_t) bclk_pio);
+    if (unit > F_CPU) return false;
+
+    // Try the highest multiple within the nominal system clock first. Never
+    // go below the exact multiple: the dividers are rounded down, so a slower
+    // system clock would select the next divider and a far higher rate.
+    for (uint64_t target = F_CPU / unit * unit; target >= unit; target -= unit) {
+        const uint32_t first = (uint32_t) ((target + 999) / 1000);
+        const uint32_t last = first + first / 200; // within 0.5%
+        for (uint32_t khz = first; khz <= last; khz++) {
+            uint vco, postdiv1, postdiv2;
+            if (check_sys_clock_khz(khz, &vco, &postdiv1, &postdiv2)) {
+                return set_sys_clock_khz(khz, false);
+            }
+        }
+    }
+    return false;
+};
+
 void uChameleon::configure()
 {
     if (_configured) return;
     _configured = true;
 
     // Configure SysClk
-    _i2s.setSysClk(SAMPLE_RATE);
+    // Falls back to the clock chosen by the I2S library, with which the codec
+    // still runs in step with the bus but possibly at a different sample rate
+    if (!setAudioSysClk()) _i2s.setSysClk(SAMPLE_RATE);
 
     analogReadResolution(_ADC_BIT_DEPTH);
     analogWriteResolution(_ADC_BIT_DEPTH);
@@ -90,6 +125,8 @@ void uChameleon::configure()
     _i2s.setBCLK(_PIN_BCLK); // LRCLK is BCLK + 1
     _i2s.setDOUT(_PIN_DOUT);
     _i2s.setDIN(_PIN_DIN);
+    _i2s.setMCLK(_PIN_MCLK);
+    _i2s.setMCLKmult(_MCLK_MULTIPLIER);
     _i2s.setFrequency(SAMPLE_RATE);
     _i2s.setBitsPerSample(BIT_DEPTH);
     _i2s.setStereo(CHANNEL_COUNT > 1);
@@ -103,8 +140,8 @@ bool uChameleon::begin()
     configure();
 
     // I2S Init
-    // The codec derives its PLL from BCLK, so the clocks must be running
-    // before the codec is configured.
+    // The codec is clocked from MCLK, so the clocks must be running before
+    // the codec is configured.
     if (!_i2s.begin()) return false;
 
     if (!beginCodec()) {
@@ -133,10 +170,10 @@ bool uChameleon::begin()
 bool uChameleon::beginCodec()
 {
     // Codec Init
-    // The codec generates its clocks from the I2S bit clock, which runs at
-    // two slots of BIT_DEPTH bits per frame. begin() leaves the DAC and ADC
-    // volumes at their minimum, they are set below and by updateCodec().
-    if (!codec.setClockBCLK(BIT_DEPTH * 2)) return false;
+    // The codec uses the main clock from the I2S bus directly, without its
+    // PLL. begin() leaves the DAC and ADC volumes at their minimum, they are
+    // set below and by updateCodec().
+    if (!codec.setClockMCLKDirect(_MCLK_MULTIPLIER)) return false;
     if (!codec.begin(_PIN_RST, _I2C_WIRE)) return false;
 
     bool ok = true;
