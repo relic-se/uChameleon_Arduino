@@ -133,6 +133,10 @@ bool uChameleon::begin()
 bool uChameleon::beginCodec()
 {
     // Codec Init
+    // The codec generates its clocks from the I2S bit clock, which runs at
+    // two slots of BIT_DEPTH bits per frame. begin() leaves the DAC and ADC
+    // volumes at their minimum, they are set below and by updateCodec().
+    if (!codec.setClockBCLK(BIT_DEPTH * 2)) return false;
     if (!codec.begin(_PIN_RST, _I2C_WIRE)) return false;
 
     bool ok = true;
@@ -142,7 +146,7 @@ bool uChameleon::beginCodec()
     /// Connect Input to MICPGA
     /// The board has a single balanced input (IN2L/IN2R) which is routed to
     /// the left channel. In stereo operation both channels are fed from it.
-    ok &= codec.connectLeftInput(INPUT_2, IMPEDANCE_40K, true);
+    ok &= codec.connectLeftInput(TLV320AIC3204_INPUT_2, TLV320AIC3204_IMPEDANCE_40K, true);
     ok &= codec.setLeftInputGain(0.0); // dB
 
     /// Setup DAC Output
@@ -194,16 +198,14 @@ void uChameleon::updateCodec()
         codec.setRightDACVolume(dac_volume);
     }
 
-    // The passthrough volume only reaches -30.1 dB and has no mute setting,
-    // so the dry signal is silenced by disconnecting it from the line output.
-    bool dry_muted = !_bypass && (_mix >= 0.99 || _level <= 0.01);
+    // The passthrough volume only reaches -30.1 dB, below that it is muted
     float input_volume = 0.0;
-    if (!_bypass && !dry_muted) {
+    if (!_bypass && (_mix >= 0.99 || _level <= 0.01)) {
+        input_volume = TLV320AIC3204_VOLUME_MUTED;
+    } else if (!_bypass) {
         input_volume = -30.1 * (1.0 - min(2.0 - _mix * 2.0, 1.0) * _level);
     }
-    if (dry_muted) codec.disableLeftInputtoLeftLineOutput();
     codec.setLeftInputPassthroughVolume(input_volume);
-    if (!dry_muted) codec.enableLeftInputtoLeftLineOutput();
 
     digitalWrite(_PIN_BYPASS, !_bypass);
 };
