@@ -4,7 +4,7 @@ Arduino guitar effects pedal based around the Raspberry Pi Pico 2 and the TLV320
 ## Dependencies
 
 - [arduino-pico](https://github.com/earlephilhower/arduino-pico) core
-- [TLV320AIC3204 Arduino Library](https://github.com/relic-se/Arduino_TLV320AIC3204)
+- [TLV320AIC3204](https://github.com/relic-se/Arduino_TLV320AIC3204)
 
 ## Configuration
 
