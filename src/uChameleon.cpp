@@ -238,6 +238,25 @@ bool uChameleon::isBypassed()
     return _bypass;
 };
 
+// Sample conversion between signed 32-bit I2S words and floats in [-1.0, 1.0].
+// Everything stays in single precision so that it runs on the FPU.
+
+#define _SAMPLE_SCALE 2147483648.0f // 2^31
+#define _SAMPLE_WORD_MAX 2147483520 // largest int32_t that a float can hold exactly
+
+static inline float word_to_float(int32_t word)
+{
+    return (float) word * (1.0f / _SAMPLE_SCALE);
+};
+
+static inline int32_t float_to_word(float value)
+{
+    value *= _SAMPLE_SCALE;
+    if (value >= (float) _SAMPLE_WORD_MAX) return _SAMPLE_WORD_MAX;
+    if (value <= -_SAMPLE_SCALE) return INT32_MIN;
+    return (int32_t) value;
+};
+
 void uChameleon::update()
 {
     if (!_running) return;
@@ -263,18 +282,18 @@ void uChameleon::update()
         count++;
 
         // Convert integer words to float values
-        l = constrain((float) l_word / __INT32_MAX__, -1.0, 1.0);
+        l = word_to_float(l_word);
         if (CHANNEL_COUNT > 1) {
-            r = constrain((float) r_word / __INT32_MAX__, -1.0, 1.0);
+            r = word_to_float(r_word);
         }
 
         // Process audio through user code
         updateAudio(&l, &r);
 
         // Convert float values to integer words
-        l_word = (uint32_t)(constrain(l, -1.0, 1.0) * __INT32_MAX__);
+        l_word = float_to_word(l);
         if (CHANNEL_COUNT > 1) {
-            r_word = (uint32_t)(constrain(r, -1.0, 1.0) * __INT32_MAX__);
+            r_word = float_to_word(r);
         }
 
         // Send left and right samples to output buffer
