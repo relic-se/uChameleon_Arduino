@@ -72,7 +72,8 @@
 #define _PIN_ADC1 27
 #define _PIN_ADC2 28
 
-#define _ADC_BIT_DEPTH (sizeof(uint16_t) * 8)
+#define _ADC_BIT_DEPTH 16
+#define _ADC_MAX ((1 << _ADC_BIT_DEPTH) - 1)
 
 #define _PWM_FREQUENCY 100000
 

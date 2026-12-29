@@ -188,14 +188,14 @@ void uChameleon::updateCodec()
 void uChameleon::updatePots()
 {
     for (size_t i = 0; i < 3; i++) {
-        _pots[i] = (float) analogRead(_PIN_ADC0 + i) / __UINT32_MAX__;
+        _pots[i] = (float) analogRead(_PIN_ADC0 + i) / _ADC_MAX;
     }
 
     digitalWrite(_PIN_ADC_MUX, HIGH);
     delay(1);
 
     for (size_t i = 0; i < 3; i++) {
-        _pots[3 + i] = (float) analogRead(_PIN_ADC0 + i) / __UINT32_MAX__;
+        _pots[3 + i] = (float) analogRead(_PIN_ADC0 + i) / _ADC_MAX;
     }
 
     digitalWrite(_PIN_ADC_MUX, LOW);
