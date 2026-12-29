@@ -79,6 +79,13 @@
 #define _PIN_SDA 20
 #define _PIN_SCL 21
 
+// Main clock of the codec in Hz. It is divided down from the system clock, the
+// nearest frequency to the preferred one which suits the sample rate is used
+// (15 MHz from a 150 MHz system clock, 12.5 MHz from 125 MHz).
+#define _MCLK_PREFERRED 15000000
+#define _MCLK_MIN 2000000
+#define _MCLK_MAX 25000000
+
 #define _PIN_ADC_MUX 22
 #define _PIN_ADC0 26
 #define _PIN_ADC1 27
@@ -120,6 +127,8 @@ public:
 
 protected:
     void configure();
+    bool beginMainClock();
+    bool setMainClock(uint32_t sys_clk, uint32_t divider);
     bool beginCodec();
     void updateCodec();
     void updatePots();
