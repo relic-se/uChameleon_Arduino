@@ -4,7 +4,7 @@
 
 #include "uChameleon.h"
 
-#define BUFFER_LENGTH (BUFFER_SIZE / sizeof(float))
+#define BUFFER_LENGTH 128 // samples
 
 float buffer[BUFFER_LENGTH];
 size_t buffer_index = 0;

@@ -22,7 +22,7 @@
 // back into itself.
 //
 // To test other configurations, pass the settings as compiler flags, for example
-// `-DCHANNEL_COUNT=2`, `-DSINGLE_CORE` or `-DBUFFER_SIZE=128`.
+// `-DCHANNEL_COUNT=2`, `-DSINGLE_CORE` or `-DBUFFER_SIZE=512`.
 
 #include "uChameleon.h"
 
