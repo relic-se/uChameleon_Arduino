@@ -30,9 +30,21 @@
 #define BUFFER_COUNT 6
 #endif
 
+// Size of each I2S buffer in bytes. With 32-bit samples a frame is two words,
+// so the default of 512 bytes is 64 frames (1.33 ms at 48 kHz).
 #ifndef BUFFER_SIZE
 #define BUFFER_SIZE 512
 #endif
+
+#define _FRAME_BYTES (2 * sizeof(int32_t))
+#define _BUFFER_FRAMES (BUFFER_SIZE / _FRAME_BYTES)
+
+// Input backlog (in frames) beyond which update() drops samples to recover.
+// Two of the buffers are always in use by the hardware, so the input can queue
+// BUFFER_COUNT - 2 buffers at most. The limit is half of that, which is far
+// enough below the maximum to be reached after a stall and above the single
+// buffer that is queued in normal running.
+#define _MAX_BACKLOG_FRAMES (_BUFFER_FRAMES * ((BUFFER_COUNT - 2) / 2))
 
 #ifndef CONTROL_RATE
 #define CONTROL_RATE 16 // hz
