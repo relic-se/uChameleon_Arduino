@@ -303,9 +303,9 @@ void uChameleon::update()
     // Processing that backlog would leave it queued in the output for good,
     // heard as extra latency, so drop it instead.
     size_t backlog = _i2s.available() / _FRAME_BYTES;
-    if (backlog > _MAX_BACKLOG_FRAMES) {
+    if (_MAX_BACKLOG_FRAMES > 0 && backlog > _MAX_BACKLOG_FRAMES) {
         int32_t l_drop, r_drop;
-        for (backlog -= _BUFFER_FRAMES; backlog > 0; backlog--) {
+        for (; backlog > 0; backlog--) {
             if (!_i2s.read32(&l_drop, &r_drop)) break;
             count++;
         }
