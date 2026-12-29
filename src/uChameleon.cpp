@@ -140,10 +140,16 @@ bool uChameleon::beginCodec()
     // Codec Configuration
 
     /// Connect Input to MICPGA
-    /// The board has a single balanced input (IN2L/IN2R) which is routed to
-    /// the left channel. In stereo operation both channels are fed from it.
+    /// Left: balanced input 2 (IN2L positive, IN2R negative)
     ok &= codec.connectLeftInput(INPUT_2, IMPEDANCE_40K, true);
     ok &= codec.setLeftInputGain(0.0); // dB
+    if (CHANNEL_COUNT > 1) {
+        /// Right: balanced input 3 (IN3R positive, IN3L negative). Input 2 is
+        /// not available to the right channel as a balanced pair, both of its
+        /// pins are used by the left channel.
+        ok &= codec.connectRightInput(INPUT_3, IMPEDANCE_40K, true);
+        ok &= codec.setRightInputGain(0.0); // dB
+    }
 
     /// Setup DAC Output
     ok &= codec.enableLeftDAC();
@@ -157,10 +163,19 @@ bool uChameleon::beginCodec()
     ok &= codec.setLeftADCVolume(0.0); // dB
     ok &= codec.enableLeftADC();
     ok &= codec.disableLeftADCMute();
+    if (CHANNEL_COUNT > 1) {
+        ok &= codec.setRightADCVolume(0.0); // dB
+        ok &= codec.enableRightADC();
+        ok &= codec.disableRightADCMute();
+    }
 
     /// Setup Passthrough Input Mixer
     ok &= codec.enableLeftInputPassthrough();
     ok &= codec.enableLeftInputtoLeftLineOutput();
+    if (CHANNEL_COUNT > 1) {
+        ok &= codec.enableRightInputPassthrough();
+        ok &= codec.enableRightInputtoRightLineOutput();
+    }
 
     /// Line Output
     ok &= codec.enableLeftLineOutput();
@@ -201,6 +216,9 @@ void uChameleon::updateCodec()
         input_volume = -30.1 * (1.0 - min(2.0 - _mix * 2.0, 1.0) * _level);
     }
     codec.setLeftInputPassthroughVolume(input_volume);
+    if (CHANNEL_COUNT > 1) {
+        codec.setRightInputPassthroughVolume(input_volume);
+    }
 
     digitalWrite(_PIN_BYPASS, !_bypass);
 };
@@ -302,10 +320,9 @@ void uChameleon::update()
         count++;
 
         // Convert integer words to float values
-        // The single input arrives on the left channel
         l = word_to_float(l_word);
         if (CHANNEL_COUNT > 1) {
-            r = l;
+            r = word_to_float(r_word);
         }
 
         // Process audio through user code
