@@ -95,10 +95,10 @@ bool uChameleon::begin()
     // Codec Configuration
 
     /// Connect Input to MICPGA
-    codec.connectLeftInput(INPUT_2, IMPEDANCE_40K, true);
+    codec.connectLeftInput(TLV320AIC3204_INPUT_2, TLV320AIC3204_IMPEDANCE_40K, true);
     codec.setLeftInputGain(0.0); // dB
     if (CHANNEL_COUNT > 1) {
-        codec.connectRightInput(INPUT_2, IMPEDANCE_40K, true);
+        codec.connectRightInput(TLV320AIC3204_INPUT_2, TLV320AIC3204_IMPEDANCE_40K, true);
         codec.setRightInputGain(0.0); // dB
     }
 
