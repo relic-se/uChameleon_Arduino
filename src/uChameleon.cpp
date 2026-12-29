@@ -291,7 +291,7 @@ void uChameleon::updatePots()
     }
 
     digitalWrite(_PIN_ADC_MUX, HIGH);
-    delay(1);
+    delayMicroseconds(_ADC_MUX_SETTLE);
 
     for (size_t i = 0; i < 3; i++) {
         _pots[3 + i] = (float) analogRead(_PIN_ADC0 + i) / _ADC_MAX;

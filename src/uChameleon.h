@@ -31,9 +31,17 @@
 #endif
 
 // Size of each I2S buffer in bytes. With 32-bit samples a frame is two words,
-// so the default of 512 bytes is 64 frames (1.33 ms at 48 kHz).
+// so 128 bytes is 16 frames (0.33 ms at 48 kHz). The round trip from input to
+// output takes about 2 ms with 128 bytes and 4.8 ms with 512 bytes.
+//
+// On a single core the control update runs between buffers and holds up the
+// audio while it does, so the buffers are larger to cover it.
 #ifndef BUFFER_SIZE
-#define BUFFER_SIZE 512
+#ifdef SINGLE_CORE
+#define BUFFER_SIZE 256
+#else
+#define BUFFER_SIZE 128
+#endif
 #endif
 
 #define _FRAME_BYTES (2 * sizeof(int32_t))
@@ -47,7 +55,7 @@
 #define _MAX_BACKLOG_FRAMES (_BUFFER_FRAMES * ((BUFFER_COUNT - 2) / 2))
 
 #ifndef CONTROL_RATE
-#define CONTROL_RATE 16 // hz
+#define CONTROL_RATE 32 // hz
 #endif
 
 // Pin Configuration
@@ -92,6 +100,10 @@
 #define _PIN_ADC2 28
 
 #define _ADC_BIT_DEPTH 16
+
+// Time in microseconds for the potentiometer readings to settle after the
+// multiplexer (CD4053) is switched. Measured at under 10 us on the board.
+#define _ADC_MUX_SETTLE 50
 #define _ADC_MAX ((1 << _ADC_BIT_DEPTH) - 1)
 
 #define _PWM_FREQUENCY 100000
