@@ -104,6 +104,17 @@
 // Time in microseconds for the potentiometer readings to settle after the
 // multiplexer (CD4053) is switched. Measured at under 10 us on the board.
 #define _ADC_MUX_SETTLE 50
+
+// Smoothing of the potentiometer values, see readPots().
+// A reading within _POT_NOISE of the value (as a share of full travel) is
+// filtered with a time constant of _POT_STEADY_TIME seconds. From _POT_MOVING
+// away it is filtered with _POT_MOVING_TIME, with a gradual change in between.
+// The readings on the board vary by about 1% either way.
+#define _POT_NOISE 0.015f
+#define _POT_MOVING 0.04f
+#define _POT_STEADY_TIME 0.5f
+#define _POT_MOVING_TIME 0.03f
+#define _POT_FIRST_READINGS 16
 #define _ADC_MAX ((1 << _ADC_BIT_DEPTH) - 1)
 
 #define _PWM_FREQUENCY 100000
@@ -144,6 +155,7 @@ protected:
     bool beginCodec();
     void updateCodec();
     void updatePots();
+    void readPots(size_t offset);
 
 private:
     I2S _i2s;
@@ -157,7 +169,8 @@ private:
     float _level = 1.0;
     bool _needs_update = true;
 
-    float _pots[6];
+    float _pots[6] = {};
+    bool _pots_valid = false;
 
 };
 
