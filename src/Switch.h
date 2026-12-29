@@ -25,11 +25,10 @@ private:
     pin_size_t _pin;
 
     bool _state;
-    bool _lastState;
-    size_t _timestamp;
-    
-    bool _pressed;
-    bool _released;
+    uint32_t _timestamp;
+
+    bool _pressed = false;
+    bool _released = false;
 
 };
 

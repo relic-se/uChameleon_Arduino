@@ -9,7 +9,7 @@ Switch::Switch(pin_size_t pin) :
 {
     pinMode(_pin, INPUT_PULLUP);
 
-    _state = _lastState = digitalRead(_pin);
+    _state = digitalRead(_pin);
     _timestamp = millis();
 };
 
@@ -17,21 +17,21 @@ void Switch::update()
 {
     _released = _pressed = false;
 
+    // Accept a change as soon as it is seen, then ignore further changes
+    // until the contacts have had time to settle. update() is only called at
+    // the control rate, so waiting for a stable reading first would drop
+    // short presses.
     bool state = digitalRead(_pin);
-    if (state != _lastState) {
-        _timestamp = millis();
-    }
-
-    if (state != _state && millis() - _timestamp > _DEBOUNCE_DELAY) {
+    uint32_t now = millis();
+    if (state != _state && now - _timestamp >= _DEBOUNCE_DELAY) {
         _state = state;
+        _timestamp = now;
         if (state) {
             _released = true;
         } else {
             _pressed = true;
         }
     }
-
-    _lastState = state;
 };
 
 bool Switch::getValue()
