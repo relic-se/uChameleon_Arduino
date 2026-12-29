@@ -6,6 +6,7 @@
 
 #include <hardware/clocks.h>
 #include <hardware/pwm.h>
+#include <math.h>
 
 uChameleon uchameleon;
 
@@ -284,20 +285,60 @@ void uChameleon::updateCodec()
     digitalWrite(_PIN_BYPASS, !_bypass);
 };
 
+// Share of the distance to a new reading which a potentiometer value moves on
+// each control update, for a filter with the given time constant in seconds
+static float potFilterShare(float time)
+{
+    return 1.0f - expf(-1.0f / (CONTROL_RATE * time));
+};
+
+static const float pot_share_steady = potFilterShare(_POT_STEADY_TIME);
+static const float pot_share_moving = potFilterShare(_POT_MOVING_TIME);
+
 void uChameleon::updatePots()
 {
-    for (size_t i = 0; i < 3; i++) {
-        _pots[i] = (float) analogRead(_PIN_ADC0 + i) / _ADC_MAX;
-    }
+    readPots(0);
 
     digitalWrite(_PIN_ADC_MUX, HIGH);
     delayMicroseconds(_ADC_MUX_SETTLE);
 
-    for (size_t i = 0; i < 3; i++) {
-        _pots[3 + i] = (float) analogRead(_PIN_ADC0 + i) / _ADC_MAX;
-    }
+    readPots(3);
 
     digitalWrite(_PIN_ADC_MUX, LOW);
+
+    _pots_valid = true;
+};
+
+void uChameleon::readPots(size_t offset)
+{
+    for (size_t i = 0; i < 3; i++) {
+        float &pot = _pots[offset + i];
+
+        // The first value is the mean of readings spread over a few periods
+        // of the ripple, so that it starts out close. This takes too long to
+        // do on every update.
+        if (!_pots_valid) {
+            uint32_t sum = 0;
+            for (size_t n = 0; n < _POT_FIRST_READINGS; n++) {
+                sum += analogRead(_PIN_ADC0 + i);
+                delayMicroseconds(100);
+            }
+            pot = (float) sum / ((float) _ADC_MAX * _POT_FIRST_READINGS);
+            continue;
+        }
+
+        float value = (float) analogRead(_PIN_ADC0 + i) / _ADC_MAX;
+
+        // The readings carry the ripple of the supply, which is too slow to
+        // average out within one update. They are low-pass filtered over
+        // successive updates instead: heavily while a reading stays within the
+        // noise of the value, so that it rests still, and lightly once it is
+        // further away, so that the value follows a turn of the knob.
+        float distance = fabsf(value - pot);
+        float moving = (distance - _POT_NOISE) / (_POT_MOVING - _POT_NOISE);
+        moving = min(max(moving, 0.0f), 1.0f);
+        pot += (pot_share_steady + (pot_share_moving - pot_share_steady) * moving) * (value - pot);
+    }
 };
 
 float uChameleon::getPot(size_t index)
