@@ -39,29 +39,35 @@ void loop1()
 
 uChameleon::uChameleon() :
     codec(SAMPLE_RATE, BIT_DEPTH),
-    _i2s(INPUT_PULLUP),
     button0(_PIN_BTN0),
     button1(_PIN_BTN1),
     switch0(_PIN_SW0),
-    switch1(_PIN_SW1)
+    switch1(_PIN_SW1),
+    _i2s(INPUT_PULLUP)
 {
+    // This runs during static initialisation, before other global objects
+    // (Wire, Serial1) are guaranteed to exist, so only plain GPIO is set up
+    // here. Everything else is configured in begin().
+
+    // Hold the pedal in true bypass until begin() has run
+    pinMode(_PIN_BYPASS, OUTPUT);
+    digitalWrite(_PIN_BYPASS, LOW);
+
+    pinMode(_PIN_ADC_MUX, OUTPUT);
+    digitalWrite(_PIN_ADC_MUX, LOW);
+};
+
+void uChameleon::configure()
+{
+    if (_configured) return;
+    _configured = true;
+
+    // Configure SysClk
+    _i2s.setSysClk(SAMPLE_RATE);
+
     analogReadResolution(_ADC_BIT_DEPTH);
     analogWriteResolution(_ADC_BIT_DEPTH);
     analogWriteFreq(_PWM_FREQUENCY);
-
-    _UART_SERIAL_PORT.setRX(_PIN_UART_RX);
-    _UART_SERIAL_PORT.setTX(_PIN_UART_TX);
-
-    _i2s.setBCLK(_PIN_BCLK); // LRCLK is BCLK + 1
-    _i2s.setDOUT(_PIN_DOUT);
-    _i2s.setDIN(_PIN_DIN);
-    _i2s.setFrequency(SAMPLE_RATE);
-    _i2s.setBitsPerSample(BIT_DEPTH);
-    _i2s.setStereo(CHANNEL_COUNT > 1);
-    _i2s.setBuffers(BUFFER_COUNT, BUFFER_SIZE / sizeof(uint32_t));
-
-    pinMode(_PIN_BYPASS, OUTPUT);
-    digitalWrite(_PIN_BYPASS, LOW);
 
     pinMode(_PIN_LED0, OUTPUT);
     analogWrite(_PIN_LED0, 0);
@@ -69,91 +75,119 @@ uChameleon::uChameleon() :
     pinMode(_PIN_LED1, OUTPUT);
     analogWrite(_PIN_LED1, 0);
 
+    // MIDI UART
+    _UART_SERIAL_PORT.setRX(_PIN_UART_RX);
+    _UART_SERIAL_PORT.setTX(_PIN_UART_TX);
+    _UART_SERIAL_PORT.begin(31250);
+
+    // Codec I2C
     _I2C_WIRE.setSDA(_PIN_SDA);
     _I2C_WIRE.setSCL(_PIN_SCL);
     _I2C_WIRE.setClock(_I2C_SPEED);
-    
-    pinMode(_PIN_ADC_MUX, OUTPUT);
-    digitalWrite(_PIN_ADC_MUX, LOW);
+    _I2C_WIRE.begin();
+
+    // I2S
+    _i2s.setBCLK(_PIN_BCLK); // LRCLK is BCLK + 1
+    _i2s.setDOUT(_PIN_DOUT);
+    _i2s.setDIN(_PIN_DIN);
+    _i2s.setFrequency(SAMPLE_RATE);
+    _i2s.setBitsPerSample(BIT_DEPTH);
+    _i2s.setStereo(CHANNEL_COUNT > 1);
+    _i2s.setBuffers(BUFFER_COUNT, BUFFER_SIZE / sizeof(uint32_t));
 };
 
 bool uChameleon::begin()
 {
     if (_running) return false;
 
-    // Configure SysClk
-    _i2s.setSysClk(SAMPLE_RATE);
+    configure();
 
-    // MIDI UART
-    _UART_SERIAL_PORT.begin(31250);
+    // I2S Init
+    // The codec derives its PLL from BCLK, so the clocks must be running
+    // before the codec is configured.
+    if (!_i2s.begin()) return false;
 
-    // Codec Init
-    _I2C_WIRE.begin();
-    if (!codec.begin(_PIN_RST, _I2C_WIRE)) return false;
-    _active = true;
-
-    // Codec Configuration
-
-    /// Connect Input to MICPGA
-    /// Left: balanced input 2 (IN2L positive, IN2R negative)
-    codec.connectLeftInput(INPUT_2, IMPEDANCE_40K, true);
-    codec.setLeftInputGain(0.0); // dB
-    if (CHANNEL_COUNT > 1) {
-        /// Right: balanced input 1 (IN1R positive, IN1L negative). Input 2 is
-        /// not available to the right channel as a balanced pair, both of its
-        /// pins are used by the left channel.
-        codec.connectRightInput(INPUT_1, IMPEDANCE_40K, true);
-        codec.setRightInputGain(0.0); // dB
-    }
-
-    /// Setup DAC Output
-    codec.enableLeftDAC();
-    codec.enableLeftDACtoLeftLineOutput();
-    if (CHANNEL_COUNT > 1) {
-        codec.enableRightDAC();
-        codec.enableRightDACtoRightLineOutput();
-    }
-
-    /// Setup ADC Input
-    codec.setLeftADCVolume(0.0); // dB
-    codec.enableLeftADC();
-    codec.disableLeftADCMute();
-    if (CHANNEL_COUNT > 1) {
-        codec.setRightADCVolume(0.0); // dB
-        codec.enableRightADC();
-        codec.disableRightADCMute();
-    }
-
-    /// Setup Passthrough Input Mixer
-    codec.enableLeftInputPassthrough();
-    codec.enableLeftInputtoLeftLineOutput();
-    if (CHANNEL_COUNT > 1) {
-        codec.enableRightInputPassthrough();
-        codec.enableRightInputtoRightLineOutput();
-    }
-
-    /// Line Output
-    codec.enableLeftLineOutput();
-    codec.setLeftLineOutputGain(0); // dB
-    codec.disableLeftLineOutputMute();
-    if (CHANNEL_COUNT > 1) {
-        codec.enableRightLineOutput();
-        codec.setRightLineOutputGain(0); // dB
-        codec.disableRightLineOutputMute();
+    if (!beginCodec()) {
+        _i2s.end();
+        return false;
     }
 
     /// Initial Control State
+    _needs_update = true;
     updateCodec();
 
-    // I2S Init
-    _i2s.begin();
-    
+    // Discard the input that was captured while the codec was starting up
+    int32_t l_word, r_word;
+    while (_i2s.available()) {
+        _i2s.read32(&l_word, &r_word);
+    }
+
     // Allow filter and LFO updates to run during setup
     _control_timer = SAMPLE_RATE / CONTROL_RATE; // Initiate first control update
     control_tick(_control_timer);
     _running = true;
 
     return true;
+};
+
+bool uChameleon::beginCodec()
+{
+    // Codec Init
+    if (!codec.begin(_PIN_RST, _I2C_WIRE)) return false;
+
+    bool ok = true;
+
+    // Codec Configuration
+
+    /// Connect Input to MICPGA
+    /// Left: balanced input 2 (IN2L positive, IN2R negative)
+    ok &= codec.connectLeftInput(INPUT_2, IMPEDANCE_40K, true);
+    ok &= codec.setLeftInputGain(0.0); // dB
+    if (CHANNEL_COUNT > 1) {
+        /// Right: balanced input 1 (IN1R positive, IN1L negative). Input 2 is
+        /// not available to the right channel as a balanced pair, both of its
+        /// pins are used by the left channel.
+        ok &= codec.connectRightInput(INPUT_1, IMPEDANCE_40K, true);
+        ok &= codec.setRightInputGain(0.0); // dB
+    }
+
+    /// Setup DAC Output
+    ok &= codec.enableLeftDAC();
+    ok &= codec.enableLeftDACtoLeftLineOutput();
+    if (CHANNEL_COUNT > 1) {
+        ok &= codec.enableRightDAC();
+        ok &= codec.enableRightDACtoRightLineOutput();
+    }
+
+    /// Setup ADC Input
+    ok &= codec.setLeftADCVolume(0.0); // dB
+    ok &= codec.enableLeftADC();
+    ok &= codec.disableLeftADCMute();
+    if (CHANNEL_COUNT > 1) {
+        ok &= codec.setRightADCVolume(0.0); // dB
+        ok &= codec.enableRightADC();
+        ok &= codec.disableRightADCMute();
+    }
+
+    /// Setup Passthrough Input Mixer
+    ok &= codec.enableLeftInputPassthrough();
+    ok &= codec.enableLeftInputtoLeftLineOutput();
+    if (CHANNEL_COUNT > 1) {
+        ok &= codec.enableRightInputPassthrough();
+        ok &= codec.enableRightInputtoRightLineOutput();
+    }
+
+    /// Line Output
+    ok &= codec.enableLeftLineOutput();
+    ok &= codec.setLeftLineOutputGain(0); // dB
+    ok &= codec.disableLeftLineOutputMute();
+    if (CHANNEL_COUNT > 1) {
+        ok &= codec.enableRightLineOutput();
+        ok &= codec.setRightLineOutputGain(0); // dB
+        ok &= codec.disableRightLineOutputMute();
+    }
+
+    return ok;
 };
 
 void uChameleon::updateCodec()

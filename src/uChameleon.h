@@ -78,7 +78,7 @@
 #define _PWM_FREQUENCY 100000
 
 #define _I2C_WIRE Wire
-#define _I2C_SPEED 1000000 // fast mode plus
+#define _I2C_SPEED 400000 // fast mode (codec maximum)
 
 #define _UART_SERIAL_PORT Serial1
 
@@ -107,13 +107,15 @@ public:
     float getPot(size_t index);
 
 protected:
+    void configure();
+    bool beginCodec();
     void updateCodec();
     void updatePots();
 
 private:
     I2S _i2s;
 
-    bool _active = false;
+    bool _configured = false;
     bool _running = false;
     size_t _control_timer = 0;
 
