@@ -99,10 +99,10 @@ bool uChameleon::begin()
     codec.connectLeftInput(INPUT_2, IMPEDANCE_40K, true);
     codec.setLeftInputGain(0.0); // dB
     if (CHANNEL_COUNT > 1) {
-        /// Right: balanced input 3 (IN3R positive, IN3L negative). Input 2 is
+        /// Right: balanced input 1 (IN1R positive, IN1L negative). Input 2 is
         /// not available to the right channel as a balanced pair, both of its
         /// pins are used by the left channel.
-        codec.connectRightInput(INPUT_3, IMPEDANCE_40K, true);
+        codec.connectRightInput(INPUT_1, IMPEDANCE_40K, true);
         codec.setRightInputGain(0.0); // dB
     }
 
