@@ -133,6 +133,10 @@ bool uChameleon::begin()
 bool uChameleon::beginCodec()
 {
     // Codec Init
+    // The codec generates its clocks from the I2S bit clock, which runs at
+    // two slots of BIT_DEPTH bits per frame. begin() leaves the DAC and ADC
+    // volumes at their minimum, they are set below and by updateCodec().
+    if (!codec.setClockBCLK(BIT_DEPTH * 2)) return false;
     if (!codec.begin(_PIN_RST, _I2C_WIRE)) return false;
 
     bool ok = true;
@@ -141,13 +145,13 @@ bool uChameleon::beginCodec()
 
     /// Connect Input to MICPGA
     /// Left: balanced input 2 (IN2L positive, IN2R negative)
-    ok &= codec.connectLeftInput(INPUT_2, IMPEDANCE_40K, true);
+    ok &= codec.connectLeftInput(TLV320AIC3204_INPUT_2, TLV320AIC3204_IMPEDANCE_40K, true);
     ok &= codec.setLeftInputGain(0.0); // dB
     if (CHANNEL_COUNT > 1) {
         /// Right: balanced input 1 (IN1R positive, IN1L negative). Input 2 is
         /// not available to the right channel as a balanced pair, both of its
         /// pins are used by the left channel.
-        ok &= codec.connectRightInput(INPUT_1, IMPEDANCE_40K, true);
+        ok &= codec.connectRightInput(TLV320AIC3204_INPUT_1, TLV320AIC3204_IMPEDANCE_40K, true);
         ok &= codec.setRightInputGain(0.0); // dB
     }
 
@@ -209,9 +213,10 @@ void uChameleon::updateCodec()
         codec.setRightDACVolume(dac_volume);
     }
 
+    // The passthrough volume only reaches -30.1 dB, below that it is muted
     float input_volume = 0.0;
-    if (!_bypass && _mix >= 0.99) {
-        input_volume = -99.9;
+    if (!_bypass && (_mix >= 0.99 || _level <= 0.01)) {
+        input_volume = TLV320AIC3204_VOLUME_MUTED;
     } else if (!_bypass) {
         input_volume = -30.1 * (1.0 - min(2.0 - _mix * 2.0, 1.0) * _level);
     }
