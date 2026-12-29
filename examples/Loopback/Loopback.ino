@@ -29,7 +29,7 @@ void updateControl(size_t samples) {
     if (uchameleon.switch0.getValue()) {
       uchameleon.codec.disableADCLoopback();
     } else {
-      uchameleon.codec.enableADCLoopback()
+      uchameleon.codec.enableADCLoopback();
     }
   }
 }
