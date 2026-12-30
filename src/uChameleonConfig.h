@@ -48,4 +48,17 @@
 #define CONTROL_RATE 32 // hz
 #endif
 
+// Analog gain of the input in dB, from 0.0 to 47.5 in steps of 0.5. An
+// instrument is well below the level of the codec, and gain applied ahead of
+// the ADC keeps it above the noise. setInputGain() adds to this.
+#ifndef INPUT_GAIN
+#define INPUT_GAIN 8.0
+#endif
+
+// Gain of the line output in dB, from -6 to 29. It makes up for the level
+// which the output loses into an amplifier.
+#ifndef OUTPUT_GAIN
+#define OUTPUT_GAIN 3
+#endif
+
 #endif

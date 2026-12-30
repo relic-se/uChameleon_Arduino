@@ -572,6 +572,9 @@ void setup(void) {
   delay(300);
   Serial.println("HIL-BEGIN");
 
+  // The output is patched to the input, so the loop is measured without gain
+  uchameleon.setInputGain(-INPUT_GAIN);
+  uchameleon.setOutputGain(0);
   running = uchameleon.begin();
   check("begin", running, "%d Hz, %d channel(s), %d byte buffers", SAMPLE_RATE, CHANNEL_COUNT, BUFFER_SIZE);
   if (!running) {

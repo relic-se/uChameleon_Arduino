@@ -135,6 +135,9 @@ void setup(void) {
     toneTable[i] = TONE_AMPLITUDE * sinf(2.0f * PI * i / TONE_CYCLE);
   }
 
+  // The output is patched to the input, so the loop is measured without gain
+  uchameleon.setInputGain(-INPUT_GAIN);
+  uchameleon.setOutputGain(0);
   running = uchameleon.begin();
   check("begin", running, "system clock %lu Hz, %d channel(s), %d byte buffers",
     (unsigned long) clock_get_hz(clk_sys), CHANNEL_COUNT, BUFFER_SIZE);

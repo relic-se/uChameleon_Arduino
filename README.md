@@ -14,6 +14,8 @@ The codec is the master of the I2S bus. It is given a main clock divided down fr
 
 The audio settings (`SAMPLE_RATE`, `BIT_DEPTH`, `CHANNEL_COUNT`, `BUFFER_COUNT`, `BUFFER_SIZE`, `CONTROL_RATE`) and `SINGLE_CORE` are compile-time options. They must be set as compiler flags (for example `-DCHANNEL_COUNT=2`) so that the library and the sketch are built with the same values. A `#define` inside a sketch does not reach the library's own source files.
 
+`INPUT_GAIN` (8.0 dB) and `OUTPUT_GAIN` (3 dB) set the analog gain of the input and of the line output, as the settings of the same names do in the CircuitPython firmware. `setInputGain()` adds to `INPUT_GAIN`, and `setOutputGain()` replaces `OUTPUT_GAIN` while the sketch runs.
+
 By default the buffers are 128 bytes (16 frames), or 256 bytes with `SINGLE_CORE`, and the control rate is 32 Hz. Larger buffers add latency and tolerate longer interruptions of the audio processing.
 
 ## Board
