@@ -23,6 +23,9 @@
 // buffer that is queued in normal running.
 #define _MAX_BACKLOG_FRAMES (_BUFFER_FRAMES * ((BUFFER_COUNT - 2) / 2))
 
+// Time in ms which begin() waits for the audio core to start the I2S
+#define _I2S_BEGIN_TIMEOUT 1000
+
 // Pin Configuration
 
 #define _PIN_UART_TX 0
@@ -126,6 +129,7 @@ public:
 
 protected:
     void configure();
+    bool beginI2S();
     bool beginMainClock();
     bool setMainClock(uint32_t sys_clk, uint32_t divider);
     bool beginCodec();
@@ -138,6 +142,7 @@ private:
 
     bool _configured = false;
     bool _running = false;
+    volatile bool _i2s_requested = false, _i2s_started = false;
     size_t _control_timer = 0;
 
     bool _bypass = true;
