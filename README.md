@@ -16,6 +16,12 @@ The audio settings (`SAMPLE_RATE`, `BIT_DEPTH`, `CHANNEL_COUNT`, `BUFFER_COUNT`,
 
 By default the buffers are 128 bytes (16 frames), or 256 bytes with `SINGLE_CORE`, and the control rate is 32 Hz. Larger buffers add latency and tolerate longer interruptions of the audio processing.
 
+## Board
+
+Select the board which is on the pedal in the **Tools** menu: **Raspberry Pi Pico 2** or **Raspberry Pi Pico 2W**.
+
+The regulator of the Pico saves power at light loads by switching in bursts, at a rate which is heard as a whine of 5 kHz to 7 kHz, even in true bypass. `begin()` holds it in its PWM mode instead. On a Pico 2 W that is done through the wifi chip, which only a sketch built for the Pico 2 W can reach: a sketch built for the Pico 2 still runs on it, but the whine remains.
+
 ## Audio processing
 
 `updateAudio(float *l, float *r)` is called for every sample, with the input in the range of -1.0 to 1.0, and the values it leaves behind are the output. `updateControl(size_t samples)` is called at `CONTROL_RATE` to read the controls. By default the audio is processed on the second core and the controls are read on the first.
