@@ -260,13 +260,13 @@ bool uChameleon::beginCodec()
     /// Connect Input to MICPGA
     /// Left: balanced input 2 (IN2L positive, IN2R negative)
     ok &= codec.connectLeftInput(TLV320AIC3204_INPUT_2, TLV320AIC3204_IMPEDANCE_40K, true);
-    ok &= codec.setLeftInputGain(_input_gain); // dB
+    ok &= codec.setLeftInputGain(INPUT_GAIN + _input_gain); // dB
     if (CHANNEL_COUNT > 1) {
         /// Right: balanced input 1 (IN1R positive, IN1L negative). Input 2 is
         /// not available to the right channel as a balanced pair, both of its
         /// pins are used by the left channel.
         ok &= codec.connectRightInput(TLV320AIC3204_INPUT_1, TLV320AIC3204_IMPEDANCE_40K, true);
-        ok &= codec.setRightInputGain(_input_gain); // dB
+        ok &= codec.setRightInputGain(INPUT_GAIN + _input_gain); // dB
     }
 
     /// Setup DAC Output
@@ -297,11 +297,11 @@ bool uChameleon::beginCodec()
 
     /// Line Output
     ok &= codec.enableLeftLineOutput();
-    ok &= codec.setLeftLineOutputGain(0); // dB
+    ok &= codec.setLeftLineOutputGain(_output_gain); // dB
     ok &= codec.disableLeftLineOutputMute();
     if (CHANNEL_COUNT > 1) {
         ok &= codec.enableRightLineOutput();
-        ok &= codec.setRightLineOutputGain(0); // dB
+        ok &= codec.setRightLineOutputGain(_output_gain); // dB
         ok &= codec.disableRightLineOutputMute();
     }
 
@@ -443,19 +443,37 @@ bool uChameleon::isBypassed()
 void uChameleon::setInputGain(float value)
 {
     // The codec sets the gain in steps of 0.5 dB
-    value = roundf(constrain(value, 0.0f, 47.5f) * 2.0f) * 0.5f;
+    float gain = roundf(constrain((float) INPUT_GAIN + value, 0.0f, 47.5f) * 2.0f) * 0.5f;
+    value = gain - (float) INPUT_GAIN;
     if (value == _input_gain) return;
     _input_gain = value;
     if (!_running) return; // applied by begin()
-    codec.setLeftInputGain(value);
+    codec.setLeftInputGain(gain);
     if (CHANNEL_COUNT > 1) {
-        codec.setRightInputGain(value);
+        codec.setRightInputGain(gain);
     }
 };
 
 float uChameleon::getInputGain()
 {
     return _input_gain;
+};
+
+void uChameleon::setOutputGain(int value)
+{
+    value = constrain(value, -6, 29);
+    if (value == _output_gain) return;
+    _output_gain = value;
+    if (!_running) return; // applied by begin()
+    codec.setLeftLineOutputGain(value);
+    if (CHANNEL_COUNT > 1) {
+        codec.setRightLineOutputGain(value);
+    }
+};
+
+int uChameleon::getOutputGain()
+{
+    return _output_gain;
 };
 
 // The LEDs are dimmed by switching them on and off. Some of that reaches the

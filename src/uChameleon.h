@@ -117,11 +117,19 @@ public:
     void setBypass(bool value);
     bool isBypassed();
 
-    // Analog gain of the input, ahead of the ADC, from 0.0 dB to 47.5 dB. It
-    // adds less noise than the same gain applied to the samples, but the
+    // Analog gain of the input, ahead of the ADC, in dB. It is added to
+    // INPUT_GAIN, the gain which brings an instrument up to the level of the
+    // codec, and the sum is kept within the 0.0 dB to 47.5 dB of the codec.
+    // It adds less noise than the same gain applied to the samples, but the
     // input clips sooner by as much.
     void setInputGain(float value);
     float getInputGain();
+
+    // Gain of the line output from -6 dB to 29 dB, which starts at
+    // OUTPUT_GAIN. It applies to the dry signal of the mix as well, but not
+    // to the true bypass.
+    void setOutputGain(int value);
+    int getOutputGain();
 
     // Brightness of the LEDs from 0.0 to 1.0
     void setLed(size_t index, float value);
@@ -166,7 +174,8 @@ private:
     float _level = 1.0;
     uint32_t _led_period = 0; // system clock cycles, 0 until the PWM is set up
     bool _needs_update = true;
-    float _input_gain = 0.0;
+    float _input_gain = 0.0; // added to INPUT_GAIN
+    int _output_gain = OUTPUT_GAIN;
 
     float _pots[6] = {};
     bool _pots_valid = false;

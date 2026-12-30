@@ -36,6 +36,8 @@ setBypass	KEYWORD2
 isBypassed	KEYWORD2
 setInputGain	KEYWORD2
 getInputGain	KEYWORD2
+setOutputGain	KEYWORD2
+getOutputGain	KEYWORD2
 setLed	KEYWORD2
 setLeds	KEYWORD2
 getPot	KEYWORD2
