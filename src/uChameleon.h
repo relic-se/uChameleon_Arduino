@@ -11,38 +11,7 @@
 #include <Wire.h>
 
 #include "Switch.h"
-
-// Audio Configuration
-
-#ifndef SAMPLE_RATE
-#define SAMPLE_RATE 48000
-#endif
-
-#ifndef BIT_DEPTH
-#define BIT_DEPTH 32
-#endif
-
-#ifndef CHANNEL_COUNT
-#define CHANNEL_COUNT 1
-#endif
-
-#ifndef BUFFER_COUNT
-#define BUFFER_COUNT 6
-#endif
-
-// Size of each I2S buffer in bytes. With 32-bit samples a frame is two words,
-// so 128 bytes is 16 frames (0.33 ms at 48 kHz). The round trip from input to
-// output takes about 2 ms with 128 bytes and 4.8 ms with 512 bytes.
-//
-// On a single core the control update runs between buffers and holds up the
-// audio while it does, so the buffers are larger to cover it.
-#ifndef BUFFER_SIZE
-#ifdef SINGLE_CORE
-#define BUFFER_SIZE 256
-#else
-#define BUFFER_SIZE 128
-#endif
-#endif
+#include "uChameleonConfig.h"
 
 #define _FRAME_BYTES (2 * sizeof(int32_t))
 #define _BUFFER_FRAMES (BUFFER_SIZE / _FRAME_BYTES)
@@ -53,10 +22,6 @@
 // enough below the maximum to be reached after a stall and above the single
 // buffer that is queued in normal running.
 #define _MAX_BACKLOG_FRAMES (_BUFFER_FRAMES * ((BUFFER_COUNT - 2) / 2))
-
-#ifndef CONTROL_RATE
-#define CONTROL_RATE 32 // hz
-#endif
 
 // Pin Configuration
 
@@ -136,6 +101,17 @@ public:
     void setBypass(bool value);
     bool isBypassed();
 
+    // Analog gain of the input, ahead of the ADC, from 0.0 dB to 47.5 dB. It
+    // adds less noise than the same gain applied to the samples, but the
+    // input clips sooner by as much.
+    void setInputGain(float value);
+    float getInputGain();
+
+    // Brightness of the LEDs from 0.0 to 1.0
+    void setLed(size_t index, float value);
+    void setLeds(float value);
+    void setLeds(float left, float right);
+
     void update();
     void updateControls(size_t samples);
 
@@ -168,6 +144,7 @@ private:
     float _mix = 0.0;
     float _level = 1.0;
     bool _needs_update = true;
+    float _input_gain = 0.0;
 
     float _pots[6] = {};
     bool _pots_valid = false;
