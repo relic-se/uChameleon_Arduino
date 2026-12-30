@@ -53,7 +53,7 @@ public:
     };
 
     // Advances by one sample and returns the new value
-    inline float process()
+    DSP_INLINE float process()
     {
         return _value += _share * (_target - _value);
     };

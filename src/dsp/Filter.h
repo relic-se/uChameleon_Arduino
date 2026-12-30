@@ -67,7 +67,7 @@ public:
         set(_frequency, _q);
     };
 
-    inline void set(float frequency, float q)
+    DSP_INLINE void set(float frequency, float q)
     {
         _frequency = frequency = clampf(frequency, 10.0f, DSP_SAMPLE_RATE * 0.45f);
         _q = q = q < 0.1f ? 0.1f : q;
@@ -120,7 +120,7 @@ public:
         _ic1 = _ic2 = 0.0f;
     };
 
-    inline float process(float value)
+    DSP_INLINE float process(float value)
     {
         float v3 = value - _ic2;
         float v1 = _a1 * _ic1 + _a2 * v3;
@@ -162,13 +162,13 @@ public:
         _state = 0.0f;
     };
 
-    inline float lowPass(float value)
+    DSP_INLINE float lowPass(float value)
     {
         return _state += _share * (value - _state);
     };
 
     // Use with a low frequency (20 to 40 Hz) to remove a DC offset
-    inline float highPass(float value)
+    DSP_INLINE float highPass(float value)
     {
         return value - lowPass(value);
     };

@@ -37,7 +37,7 @@ public:
 
     // Shift as a ratio of the frequency, 2.0 is one octave up and 0.5 is one
     // octave down. This is cheap enough to call for every sample.
-    inline void setRatio(float value)
+    DSP_INLINE void setRatio(float value)
     {
         _increment = (1.0f - clampf(value, 0.125f, 8.0f)) / _window;
     };
@@ -54,7 +54,7 @@ public:
         return _line.isValid();
     };
 
-    inline float process(float value)
+    DSP_INLINE float process(float value)
     {
         _line.write(value);
 

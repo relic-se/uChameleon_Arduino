@@ -93,6 +93,11 @@ struct Case {
   void (*verify)(const Result &result);
 };
 
+// The effects are called from updateAudio(), which the library runs from RAM. Their functions are
+// placed there as well: in flash they are held up whenever core0 pushes them out of the cache of
+// the flash, which printing a result does.
+#define AUDIO_FUNC __attribute__((section(".time_critical.effects")))
+
 // Effects
 //
 // The delays are shorter than in the examples, so that all of the effects fit in the memory at
@@ -121,35 +126,35 @@ static Filter reverbHighPass(FILTER_HIGH_PASS, 200.0f);
 static Filter reverbTone(FILTER_LOW_PASS, 3000.0f);
 static Gate gate;
 
-static float processDistortion(float sample) { return distortion.process(sample); }
+AUDIO_FUNC static float processDistortion(float sample) { return distortion.process(sample); }
 
 // The oversampling on its own, around a function which costs next to nothing
 static Oversampler oversampler2(2), oversampler4(4);
-static float processOversampler2(float sample) {
+AUDIO_FUNC static float processOversampler2(float sample) {
   return oversampler2.process(sample, [](float value) { return clampf(value, -1.0f, 1.0f); });
 }
-static float processOversampler4(float sample) {
+AUDIO_FUNC static float processOversampler4(float sample) {
   return oversampler4.process(sample, [](float value) { return clampf(value, -1.0f, 1.0f); });
 }
-static float processBitCrusher(float sample) { return bitCrusher.process(sample); }
-static float processFilter(float sample) { return filter.process(sample); }
-static float processEQ(float sample) { return eqTreble.process(eqMid.process(eqBass.process(sample))); }
-static float processEcho(float sample) { return echo.process(sample); }
-static float processMultiTap(float sample) { return multiTap.process(sample); }
-static float processChorus(float sample) { return chorus.process(sample); }
-static float processFlanger(float sample) { return flanger.process(sample); }
-static float processPhaser(float sample) { return phaser.process(sample); }
-static float processPitchShift(float sample) { return pitchShift.process(sample); }
-static float processGate(float sample) { return gate.process(sample); }
+AUDIO_FUNC static float processBitCrusher(float sample) { return bitCrusher.process(sample); }
+AUDIO_FUNC static float processFilter(float sample) { return filter.process(sample); }
+AUDIO_FUNC static float processEQ(float sample) { return eqTreble.process(eqMid.process(eqBass.process(sample))); }
+AUDIO_FUNC static float processEcho(float sample) { return echo.process(sample); }
+AUDIO_FUNC static float processMultiTap(float sample) { return multiTap.process(sample); }
+AUDIO_FUNC static float processChorus(float sample) { return chorus.process(sample); }
+AUDIO_FUNC static float processFlanger(float sample) { return flanger.process(sample); }
+AUDIO_FUNC static float processPhaser(float sample) { return phaser.process(sample); }
+AUDIO_FUNC static float processPitchShift(float sample) { return pitchShift.process(sample); }
+AUDIO_FUNC static float processGate(float sample) { return gate.process(sample); }
 
 // As in the Vibrato example: the pitch is set for every sample
-static float processVibrato(float sample) {
+AUDIO_FUNC static float processVibrato(float sample) {
   vibrato.setSemitones(vibratoLFO.process());
   return vibrato.process(sample);
 }
 
 // As in the Reverb example, with the shimmer and the filter switched on
-static float processReverb(float sample) {
+AUDIO_FUNC static float processReverb(float sample) {
   sample += shimmer.process(sample) * 0.5f;
   sample = reverbHighPass.process(reverbLowPass.process(sample));
   return reverbTone.process(reverb.process(sample));

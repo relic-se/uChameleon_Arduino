@@ -61,7 +61,7 @@ public:
     };
 
     // Two samples out for each sample in, the earlier one first
-    inline void up(float value, float *output)
+    DSP_INLINE void up(float value, float *output)
     {
         // Every sample is written twice, a buffer length apart, so that the
         // latest samples are always in one piece
@@ -79,7 +79,7 @@ public:
     };
 
     // One sample out for two samples in, the earlier one first
-    inline float down(float first, float second)
+    DSP_INLINE float down(float first, float second)
     {
         _even[_down_index] = first;
         _odd[_down_index] = _odd[_down_index + LENGTH] = second;
@@ -181,7 +181,7 @@ public:
     };
 
     template <typename Function>
-    inline float process(float value, Function function)
+    DSP_INLINE float process(float value, Function function)
     {
         if (_factor == 1) return function(value);
 

@@ -36,7 +36,9 @@ public:
     Distortion(DistortionMode mode = DISTORTION_OVERDRIVE, size_t oversampling = 4) :
         _oversampler(oversampling),
         _gain(0.02f, 1.0f),
-        _drive(0.02f, 0.0f)
+        _drive(0.02f, 0.0f),
+        _overdrive(0.02f, 2.0f / 3.0f),
+        _steps(0.02f, 32768.0f)
     {
         setMode(mode);
     };
@@ -60,7 +62,11 @@ public:
     // Amount of distortion from 0.0 to 1.0
     void setDrive(float value)
     {
-        _drive.set(clampf(value, 0.0f, 1.0f));
+        value = clampf(value, 0.0f, 1.0f);
+        _drive.set(value);
+        // Worked out here and not for every sample
+        _overdrive.set(exp2f(value * 4.0f) * (2.0f / 3.0f)); // 24 dB at full drive (2^4)
+        _steps.set(exp2f(15.0f - value * 14.0f)); // from 16 bits down to 2
     };
 
     // Round off the peaks of the output instead of clipping them hard
@@ -69,9 +75,11 @@ public:
         _soft_clip = value;
     };
 
-    inline float process(float value)
+    DSP_INLINE float process(float value)
     {
         float drive = _drive.process();
+        float overdrive = _overdrive.process();
+        float steps = _steps.process();
         value *= _gain.process();
 
         // The settings of the curve are worked out once for the sample, the
@@ -81,16 +89,15 @@ public:
             case DISTORTION_CLIP: {
                 float level = 1.0f - drive * 0.98f;
                 float scale = 1.0f / level;
-                value = _oversampler.process(value, [=](float sample) {
+                value = _oversampler.process(value, [=](float sample) DSP_LAMBDA {
                     return limit(clampf(sample, -level, level) * scale, soft_clip);
                 });
                 break;
             }
             case DISTORTION_OVERDRIVE: {
-                // 24 dB at full drive (2^4), then a cubic curve
-                float gain = exp2f(drive * 4.0f) * (2.0f / 3.0f);
-                value = _oversampler.process(value, [=](float sample) {
-                    sample = clampf(sample * gain, -1.0f, 1.0f);
+                // Gain, then a cubic curve
+                value = _oversampler.process(value, [=](float sample) DSP_LAMBDA {
+                    sample = clampf(sample * overdrive, -1.0f, 1.0f);
                     return limit(1.5f * sample - 0.5f * sample * sample * sample, soft_clip);
                 });
                 break;
@@ -98,15 +105,13 @@ public:
             case DISTORTION_WAVESHAPE: {
                 float amount = drive < 0.99f ? drive : 0.99f;
                 float k = 2.0f * amount / (1.0f - amount);
-                value = _oversampler.process(value, [=](float sample) {
+                value = _oversampler.process(value, [=](float sample) DSP_LAMBDA {
                     sample = clampf(sample, -1.0f, 1.0f);
                     return limit((1.0f + k) * sample / (1.0f + k * fabsf(sample)), soft_clip);
                 });
                 break;
             }
             case DISTORTION_LOFI: {
-                // From 16 bits down to 2
-                float steps = exp2f(15.0f - drive * 14.0f);
                 value = limit(floorf(value * steps + 0.5f) / steps, soft_clip);
                 break;
             }
@@ -119,14 +124,14 @@ public:
     };
 
 private:
-    static inline float limit(float value, bool soft_clip)
+    static DSP_INLINE float limit(float value, bool soft_clip)
     {
         return soft_clip ? softClip(value) : clampf(value, -1.0f, 1.0f);
     };
 
     Oversampler _oversampler;
     DistortionMode _mode;
-    Smooth _gain, _drive;
+    Smooth _gain, _drive, _overdrive, _steps;
     bool _soft_clip = true;
 
 };

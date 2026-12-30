@@ -66,6 +66,16 @@ The dry signal is mixed in by the codec (`setMix`), without passing through the 
 
 The effects process one channel. With `CHANNEL_COUNT=2`, use a second object for the right channel.
 
+### Keeping the audio steady
+
+`updateAudio` and the loop which calls it run from RAM, and the classes above build the code which runs for every sample into it. Code which the audio core runs from flash is held up when the other core runs or reads a lot of flash (formatting a float for `Serial.printf` is enough), which is heard as a click and adds a buffer of latency. A function of your own which `updateAudio` calls for every sample stays out of that with `__not_in_flash_func`:
+
+```cpp
+float __not_in_flash_func(shape)(float sample) {
+  return sample * sample * sample;
+}
+```
+
 ## Examples
 
 The effects in `examples/` follow the programs of [uChameleon_CircuitPython](https://github.com/relic-se/uChameleon_CircuitPython) in their controls. The controls of each are listed at the top of its sketch. The pedal starts in bypass, the right button switches the effect in.

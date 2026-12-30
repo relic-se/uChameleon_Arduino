@@ -139,6 +139,7 @@ protected:
 
 private:
     I2S _i2s;
+    int32_t _words[_BUFFER_FRAMES * 2]; // a buffer of frames on its way through update()
 
     bool _configured = false;
     bool _running = false;
@@ -158,7 +159,10 @@ private:
 
 // User Functions
 void updateControl(size_t samples);
-void updateAudio(float *l, float *r);
+
+// Called for every frame. It is placed in RAM along with what the compiler
+// builds into it, like the audio loop which calls it (see update()).
+void updateAudio(float *l, float *r) __attribute__((section(".time_critical.updateAudio")));
 
 // Global Instance
 extern uChameleon uchameleon;

@@ -22,12 +22,24 @@
 #define DSP_SAMPLE_RATE ((float) SAMPLE_RATE)
 #define DSP_SAMPLE_PERIOD (1.0f / (float) SAMPLE_RATE)
 
-static inline float clampf(float value, float minimum, float maximum)
+// The code which runs for every sample is built into the function which
+// calls it, whatever the compiler would choose to do. On the pedal that
+// function is updateAudio(), which runs from RAM: what it calls in flash can
+// hold it up (see uChameleon::update()).
+#if defined(__GNUC__)
+#define DSP_INLINE inline __attribute__((always_inline))
+#define DSP_LAMBDA __attribute__((always_inline))
+#else
+#define DSP_INLINE inline
+#define DSP_LAMBDA
+#endif
+
+static DSP_INLINE float clampf(float value, float minimum, float maximum)
 {
     return value < minimum ? minimum : (value > maximum ? maximum : value);
 };
 
-static inline float lerpf(float a, float b, float position)
+static DSP_INLINE float lerpf(float a, float b, float position)
 {
     return a + (b - a) * position;
 };
@@ -57,7 +69,7 @@ static inline float timeToShare(float time)
 
 // Sine of a phase from 0.0 to 1.0 (one cycle), within 0.1% of full scale.
 // It is cheap enough to call for every sample.
-static inline float fastSin(float phase)
+static DSP_INLINE float fastSin(float phase)
 {
     float x = phase < 0.5f ? phase : phase - 1.0f;
     float y = 8.0f * x - 16.0f * x * fabsf(x);
@@ -65,7 +77,7 @@ static inline float fastSin(float phase)
 };
 
 // Tangent of an angle from 0 to 1.42 radians, within 4% (1% up to 1.2)
-static inline float fastTan(float x)
+static DSP_INLINE float fastTan(float x)
 {
     float x2 = x * x;
     return x * (15.0f - x2) / (15.0f - 6.0f * x2);
@@ -73,7 +85,7 @@ static inline float fastTan(float x)
 
 // Limits a sample to -1.0 to 1.0 with a smooth knee. Samples below about 0.3
 // are passed almost unchanged.
-static inline float softClip(float value)
+static DSP_INLINE float softClip(float value)
 {
     if (value >= 1.5f) return 1.0f;
     if (value <= -1.5f) return -1.0f;

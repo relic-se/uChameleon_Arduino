@@ -65,7 +65,7 @@ public:
         _mix = clampf(value, 0.0f, 1.0f);
     };
 
-    inline float process(float value)
+    DSP_INLINE float process(float value)
     {
         float frequency = clampf(_frequency + lfo.process() * _depth, 20.0f, DSP_SAMPLE_RATE * 0.45f);
         float tangent = fastTan(DSP_PI * DSP_SAMPLE_PERIOD * frequency);
