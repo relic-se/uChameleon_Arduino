@@ -8,6 +8,7 @@
 #include "Arduino.h"
 
 #define _DEBOUNCE_DELAY 50 // ms
+#define _LONG_PRESS_DELAY 500 // ms
 
 class Switch
 {
@@ -19,6 +20,7 @@ public:
     bool getValue();
     bool isPressed();
     bool isReleased();
+    bool isLongPress();
     bool hasChanged();
 
 private:
@@ -29,6 +31,8 @@ private:
 
     bool _pressed = false;
     bool _released = false;
+    bool _long_press = false;
+    bool _long_press_done = false;
 
 };
 

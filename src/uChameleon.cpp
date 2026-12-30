@@ -203,13 +203,13 @@ bool uChameleon::beginCodec()
     /// Connect Input to MICPGA
     /// Left: balanced input 2 (IN2L positive, IN2R negative)
     ok &= codec.connectLeftInput(TLV320AIC3204_INPUT_2, TLV320AIC3204_IMPEDANCE_40K, true);
-    ok &= codec.setLeftInputGain(0.0); // dB
+    ok &= codec.setLeftInputGain(_input_gain); // dB
     if (CHANNEL_COUNT > 1) {
         /// Right: balanced input 1 (IN1R positive, IN1L negative). Input 2 is
         /// not available to the right channel as a balanced pair, both of its
         /// pins are used by the left channel.
         ok &= codec.connectRightInput(TLV320AIC3204_INPUT_1, TLV320AIC3204_IMPEDANCE_40K, true);
-        ok &= codec.setRightInputGain(0.0); // dB
+        ok &= codec.setRightInputGain(_input_gain); // dB
     }
 
     /// Setup DAC Output
@@ -376,6 +376,41 @@ void uChameleon::setBypass(bool value)
 bool uChameleon::isBypassed()
 {
     return _bypass;
+};
+
+void uChameleon::setInputGain(float value)
+{
+    // The codec sets the gain in steps of 0.5 dB
+    value = roundf(constrain(value, 0.0f, 47.5f) * 2.0f) * 0.5f;
+    if (value == _input_gain) return;
+    _input_gain = value;
+    if (!_running) return; // applied by begin()
+    codec.setLeftInputGain(value);
+    if (CHANNEL_COUNT > 1) {
+        codec.setRightInputGain(value);
+    }
+};
+
+float uChameleon::getInputGain()
+{
+    return _input_gain;
+};
+
+void uChameleon::setLed(size_t index, float value)
+{
+    value = constrain(value, 0.0f, 1.0f);
+    analogWrite(index % 2 ? _PIN_LED1 : _PIN_LED0, (int) (value * _ADC_MAX));
+};
+
+void uChameleon::setLeds(float value)
+{
+    setLeds(value, value);
+};
+
+void uChameleon::setLeds(float left, float right)
+{
+    setLed(0, left);
+    setLed(1, right);
 };
 
 // Sample conversion between signed 32-bit I2S words and floats in [-1.0, 1.0].

@@ -15,7 +15,7 @@ Switch::Switch(pin_size_t pin) :
 
 void Switch::update()
 {
-    _released = _pressed = false;
+    _released = _pressed = _long_press = false;
 
     // Accept a change as soon as it is seen, then ignore further changes
     // until the contacts have had time to settle. update() is only called at
@@ -30,7 +30,13 @@ void Switch::update()
             _released = true;
         } else {
             _pressed = true;
+            _long_press_done = false;
         }
+    }
+
+    // Reported once, when the switch has been held down for long enough
+    if (!_state && !_long_press_done && now - _timestamp >= _LONG_PRESS_DELAY) {
+        _long_press = _long_press_done = true;
     }
 };
 
@@ -47,6 +53,11 @@ bool Switch::isPressed()
 bool Switch::isReleased()
 {
     return _released;
+};
+
+bool Switch::isLongPress()
+{
+    return _long_press;
 };
 
 bool Switch::hasChanged()

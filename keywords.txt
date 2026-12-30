@@ -6,14 +6,52 @@
 # Datatypes (KEYWORD1)
 #######################################
 uChameleon	KEYWORD1
+Switch	KEYWORD1
+LFO	KEYWORD1
+Filter	KEYWORD1
+OnePole	KEYWORD1
+Oversampler	KEYWORD1
+DelayLine	KEYWORD1
+Smooth	KEYWORD1
+Envelope	KEYWORD1
+TapTempo	KEYWORD1
+BitCrusher	KEYWORD1
+Chorus	KEYWORD1
+Distortion	KEYWORD1
+Echo	KEYWORD1
+Flanger	KEYWORD1
+Gate	KEYWORD1
+MultiTapDelay	KEYWORD1
+Phaser	KEYWORD1
+PitchShift	KEYWORD1
+Reverb	KEYWORD1
 
 #######################################
 # Methods and Functions (KEYWORD2)
 #######################################
+begin	KEYWORD2
+setMix	KEYWORD2
+setLevel	KEYWORD2
+setBypass	KEYWORD2
+isBypassed	KEYWORD2
+setInputGain	KEYWORD2
+getInputGain	KEYWORD2
+setLed	KEYWORD2
+setLeds	KEYWORD2
+getPot	KEYWORD2
+getValue	KEYWORD2
+isPressed	KEYWORD2
+isReleased	KEYWORD2
+isLongPress	KEYWORD2
+hasChanged	KEYWORD2
+process	KEYWORD2
+updateControl	KEYWORD2
+updateAudio	KEYWORD2
 
 #######################################
 # Constants (LITERAL1)
 #######################################
-SAMPLE_RATE
-BIT_DEPTH
-CHANNEL_COUNT
+SAMPLE_RATE	LITERAL1
+BIT_DEPTH	LITERAL1
+CHANNEL_COUNT	LITERAL1
+CONTROL_RATE	LITERAL1
