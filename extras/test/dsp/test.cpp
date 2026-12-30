@@ -617,14 +617,16 @@ static void testOversampler()
         Oversampler clean(factor);
         float low = gainAt([&](float x) { return clean.process(x, [](float sample) { return sample; }); }, 1000.0f);
         float high = gainAt([&](float x) { return clean.process(x, [](float sample) { return sample; }); }, 15000.0f);
-        check(fabsf(low) < 0.05f && fabsf(high) < 1.0f, "Oversampler of %d: %.2f dB at 1 kHz and %.2f dB at 15 kHz without processing", (int) factor, low, high);
+        float top = gainAt([&](float x) { return clean.process(x, [](float sample) { return sample; }); }, 18000.0f);
+        check(fabsf(low) < 0.05f && fabsf(high) < 0.1f && fabsf(top) < 0.5f, "Oversampler of %d: %.2f dB at 1 kHz, %.2f dB at 15 kHz and %.2f dB at 18 kHz without processing", (int) factor, low, high, top);
 
         // The signal comes out after a fixed delay
         Oversampler delayed(factor);
         std::vector<float> output(1024);
         for (size_t i = 0; i < output.size(); i++) output[i] = delayed.process(pulse(i), [](float sample) { return sample; });
         size_t index = peakIndex(output, 0, output.size());
-        check(index == PULSE_LENGTH / 2 + OVERSAMPLER_TAPS - 1 || index == PULSE_LENGTH / 2 + OVERSAMPLER_TAPS, "Oversampler of %d: delay of %d samples", (int) factor, (int) index - PULSE_LENGTH / 2);
+        float delay = (float) index - (float) (PULSE_LENGTH / 2);
+        check(fabsf(delay - delayed.getDelay()) <= 0.6f, "Oversampler of %d: delay of %.0f samples (%.1f expected)", (int) factor, delay, delayed.getDelay());
     }
 
     auto clip = [](float sample) { return clampf(sample * 20.0f, -1.0f, 1.0f); };
@@ -632,7 +634,7 @@ static void testOversampler()
     Oversampler two(2), four(4);
     float twice = aliasing([&](float x) { return two.process(x, clip); });
     float fourfold = aliasing([&](float x) { return four.process(x, clip); });
-    check(twice < plain - 6.0f && fourfold < plain - 15.0f,
+    check(twice < plain - 30.0f && fourfold < plain - 50.0f,
         "Oversampler: folded harmonics of a hard clip at %.0f dB, %.0f dB at 2x and %.0f dB at 4x", plain, twice, fourfold);
 
     for (size_t mode = 0; mode < DISTORTION_LOFI; mode++) {

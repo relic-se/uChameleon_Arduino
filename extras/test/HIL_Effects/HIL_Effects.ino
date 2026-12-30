@@ -53,7 +53,7 @@
 #define TONE_LEVEL_MINIMUM -40.0f // dBFS
 #define LEVEL_TOLERANCE    1.5f   // dB
 #define LATENCY_LIMIT      480    // frames
-#define DELAY_TOLERANCE    24     // frames
+#define DELAY_TOLERANCE    48     // frames, the latency of the loop itself shifts by a buffer or two between cases
 #define TIME_LIMIT         0.6f   // of the time for one sample
 #define RATE_LIMIT         0.01f  // of the sample rate
 #define DETECT_THRESHOLD   0.004f // of full scale
@@ -122,6 +122,15 @@ static Filter reverbTone(FILTER_LOW_PASS, 3000.0f);
 static Gate gate;
 
 static float processDistortion(float sample) { return distortion.process(sample); }
+
+// The oversampling on its own, around a function which costs next to nothing
+static Oversampler oversampler2(2), oversampler4(4);
+static float processOversampler2(float sample) {
+  return oversampler2.process(sample, [](float value) { return clampf(value, -1.0f, 1.0f); });
+}
+static float processOversampler4(float sample) {
+  return oversampler4.process(sample, [](float value) { return clampf(value, -1.0f, 1.0f); });
+}
 static float processBitCrusher(float sample) { return bitCrusher.process(sample); }
 static float processFilter(float sample) { return filter.process(sample); }
 static float processEQ(float sample) { return eqTreble.process(eqMid.process(eqBass.process(sample))); }
@@ -260,6 +269,14 @@ static void setupDistortionClean() {
 static void verifyDistortionClean(const Result &result) {
   check("distortion without drive: level", fabsf(result.level - reference) < LEVEL_TOLERANCE, "%.1f dB", result.level - reference);
   check("distortion without drive: harmonics", result.residue < -30.0f, "%.1f dB", result.residue);
+}
+
+static void verifyOversampler2(const Result &result) {
+  check("oversampling of 2: level", fabsf(result.level - reference) < LEVEL_TOLERANCE, "%.1f dB", result.level - reference);
+}
+
+static void verifyOversampler4(const Result &result) {
+  check("oversampling of 4: level", fabsf(result.level - reference) < LEVEL_TOLERANCE, "%.1f dB", result.level - reference);
 }
 
 static void setupDistortionDriven() {
@@ -483,6 +500,8 @@ static const Case CASES[] = {
   { "loopback", nullptr, nullptr, TAIL, 1000.0f, TONE_AMPLITUDE, { 1000.0f, 3000.0f }, false, verifyLoopbackTail },
 
   { "distortion without drive", setupDistortionClean, processDistortion, STEADY, 1000.0f, TONE_AMPLITUDE, { 1000.0f, 3000.0f }, false, verifyDistortionClean },
+  { "oversampling of 2", nullptr, processOversampler2, STEADY, 1000.0f, TONE_AMPLITUDE, { 1000.0f, 3000.0f }, true, verifyOversampler2 },
+  { "oversampling of 4", nullptr, processOversampler4, STEADY, 1000.0f, TONE_AMPLITUDE, { 1000.0f, 3000.0f }, true, verifyOversampler4 },
   { "distortion with drive", setupDistortionDriven, processDistortion, STEADY, 1000.0f, TONE_AMPLITUDE, { 1000.0f, 3000.0f }, true, verifyDistortionDriven },
   { "bit crusher", setupBitCrusher, processBitCrusher, STEADY, 1000.0f, TONE_AMPLITUDE, { 1000.0f, 3000.0f }, true, verifyBitCrusher },
 
