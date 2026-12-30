@@ -65,7 +65,7 @@ public:
         return _line.isValid();
     };
 
-    inline float process(float value)
+    DSP_INLINE float process(float value)
     {
         _line.write(value);
         lfo.process();

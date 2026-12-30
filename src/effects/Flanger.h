@@ -65,7 +65,7 @@ public:
         return _line.isValid();
     };
 
-    inline float process(float value)
+    DSP_INLINE float process(float value)
     {
         float delay = _delay.process();
         delay += (_max_delay - delay) * _depth * (lfo.process() * 0.5f + 0.5f);

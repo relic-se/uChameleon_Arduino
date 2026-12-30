@@ -63,7 +63,7 @@ public:
     };
 
     // Advances by one sample and returns the new value
-    inline float process()
+    DSP_INLINE float process()
     {
         float phase = _phase + _increment;
         if (phase >= 1.0f) phase -= 1.0f;
@@ -79,7 +79,7 @@ public:
 
     // Value at an offset (0.0 to 1.0 of a cycle) ahead of the current phase,
     // to get a number of out of phase outputs from the same oscillator
-    inline float get(float offset)
+    DSP_INLINE float get(float offset)
     {
         float phase = _phase + offset;
         if (phase >= 1.0f) phase -= 1.0f;
@@ -87,7 +87,7 @@ public:
     };
 
 private:
-    inline float shape(float phase)
+    DSP_INLINE float shape(float phase)
     {
         switch (_waveform) {
             case LFO_TRIANGLE:

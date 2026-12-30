@@ -74,7 +74,7 @@ public:
         return _line.isValid();
     };
 
-    inline float process(float value)
+    DSP_INLINE float process(float value)
     {
         float time = _time.process();
         float output = 0.0f;

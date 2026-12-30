@@ -31,7 +31,7 @@ public:
         _increment = clampf(value, 1.0f, DSP_SAMPLE_RATE) * DSP_SAMPLE_PERIOD;
     };
 
-    inline float process(float value)
+    DSP_INLINE float process(float value)
     {
         // Take a new sample of the input at the reduced rate and hold it
         _phase += _increment;

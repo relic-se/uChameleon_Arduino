@@ -459,7 +459,14 @@ static inline int32_t float_to_word(float value)
     return (int32_t) value;
 };
 
-void uChameleon::update()
+// The audio core runs this from RAM, and it reads and writes the I2S a buffer
+// at a time. The two cores share the cache of the flash: when core 0 runs or
+// reads a lot of flash which is not in it (to format a float for the serial
+// port, for example), the code of the audio core is pushed out and has to be
+// fetched again, behind what core 0 is fetching. With a few calls into the
+// I2S library for every frame, that held up the audio core for most of the
+// time of a buffer, until the output ran dry.
+void __not_in_flash_func(uChameleon::update)()
 {
     #ifndef SINGLE_CORE
     // Start the I2S for begin(), which waits for it on core 0
@@ -485,48 +492,51 @@ void uChameleon::update()
     }
 
     size_t count = 0;
+    size_t frames = _i2s.available() / _FRAME_BYTES;
 
     // If this core fell behind, the output ran dry while input piled up.
     // Processing that backlog would leave it queued in the output for good,
     // heard as extra latency, so drop it instead.
-    size_t backlog = _i2s.available() / _FRAME_BYTES;
-    if (_MAX_BACKLOG_FRAMES > 0 && backlog > _MAX_BACKLOG_FRAMES) {
-        int32_t l_drop, r_drop;
-        for (; backlog > 0; backlog--) {
-            if (!_i2s.read32(&l_drop, &r_drop)) break;
-            count++;
+    if (_MAX_BACKLOG_FRAMES > 0 && frames > _MAX_BACKLOG_FRAMES) {
+        while (frames > 0) {
+            size_t dropped = _i2s.read((uint8_t *) _words, min(frames, (size_t) _BUFFER_FRAMES) * _FRAME_BYTES) / _FRAME_BYTES;
+            if (!dropped) break;
+            frames -= dropped;
+            count += dropped;
         }
+        frames = _i2s.available() / _FRAME_BYTES;
     }
 
-    // Fill buffer
-    size_t limit = count + _BUFFER_FRAMES;
-    int32_t l_word = 0, r_word = 0;
-    float l = 0.0, r = 0.0;
-    while (count < limit && _i2s.available() >= (int) _FRAME_BYTES) {
-        // Read left and right samples from input buffer
-        if (!_i2s.read32(&l_word, &r_word)) continue;
-        count++;
+    // Read a buffer of left and right samples from the input
+    if (frames > _BUFFER_FRAMES) frames = _BUFFER_FRAMES;
+    if (frames > 0) {
+        frames = _i2s.read((uint8_t *) _words, frames * _FRAME_BYTES) / _FRAME_BYTES;
+    }
 
+    float l = 0.0, r = 0.0;
+    int32_t *word = _words;
+    for (size_t i = 0; i < frames; i++, word += 2) {
         // Convert integer words to float values
-        l = word_to_float(l_word);
+        l = word_to_float(word[0]);
         if (CHANNEL_COUNT > 1) {
-            r = word_to_float(r_word);
+            r = word_to_float(word[1]);
         }
 
         // Process audio through user code
         updateAudio(&l, &r);
 
         // Convert float values to integer words
-        l_word = float_to_word(l);
-        if (CHANNEL_COUNT > 1) {
-            r_word = float_to_word(r);
-        }
-
-        // Send left and right samples to output buffer
-        _i2s.write32(l_word, r_word);
+        word[0] = float_to_word(l);
+        word[1] = CHANNEL_COUNT > 1 ? float_to_word(r) : 0;
     }
 
-    _control_timer += count;
+    // Send the buffer to the output. This does not wait: what does not fit is
+    // dropped, which only happens once the output is several buffers behind.
+    if (frames > 0) {
+        _i2s.write((const uint8_t *) _words, frames * _FRAME_BYTES);
+    }
+
+    _control_timer += count + frames;
 };
 
 void uChameleon::updateControls(size_t samples)

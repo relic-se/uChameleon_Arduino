@@ -76,7 +76,7 @@ public:
         _damping = clampf(value, 0.0f, 1.0f) * 0.4f;
     };
 
-    inline float process(float value)
+    DSP_INLINE float process(float value)
     {
         if (!_memory) return 0.0f;
 

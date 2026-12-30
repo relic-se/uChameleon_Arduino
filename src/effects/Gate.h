@@ -79,7 +79,7 @@ public:
         return _gain;
     };
 
-    inline float process(float value)
+    DSP_INLINE float process(float value)
     {
         float level = _envelope.process(value);
         if (_ignore > 0) {

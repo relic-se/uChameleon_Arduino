@@ -54,14 +54,14 @@ public:
         for (size_t i = 0; i < _length; i++) _buffer[i] = 0.0f;
     };
 
-    inline void write(float value)
+    DSP_INLINE void write(float value)
     {
         _buffer[_index] = value;
         if (++_index >= _length) _index = 0;
     };
 
     // Sample from a whole number of samples ago, from 1 to size()
-    inline float read(size_t delay)
+    DSP_INLINE float read(size_t delay)
     {
         if (delay < 1) delay = 1;
         else if (delay > _length) delay = _length;
@@ -69,7 +69,7 @@ public:
     };
 
     // Sample from a fractional number of samples ago, by linear interpolation
-    inline float readLinear(float delay)
+    DSP_INLINE float readLinear(float delay)
     {
         delay = clampf(delay, 1.0f, (float) (_length - 1));
         size_t whole = (size_t) delay;
@@ -81,7 +81,7 @@ public:
     // Sample from a fractional number of samples ago, by cubic (Hermite)
     // interpolation. This keeps more of the treble than readLinear() when the
     // delay is modulated.
-    inline float readCubic(float delay)
+    DSP_INLINE float readCubic(float delay)
     {
         delay = clampf(delay, 2.0f, (float) (_length - 2));
         size_t whole = (size_t) delay;
@@ -97,7 +97,7 @@ public:
     };
 
 private:
-    inline float at(size_t delay)
+    DSP_INLINE float at(size_t delay)
     {
         size_t index = _index >= delay ? _index - delay : _index + _length - delay;
         return _buffer[index];

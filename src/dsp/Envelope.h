@@ -35,7 +35,7 @@ public:
         return _value;
     };
 
-    inline float process(float value)
+    DSP_INLINE float process(float value)
     {
         value = fabsf(value);
         return _value += (value > _value ? _attack : _release) * (value - _value);

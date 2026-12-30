@@ -72,7 +72,7 @@ public:
         return _line.isValid();
     };
 
-    inline float process(float value)
+    DSP_INLINE float process(float value)
     {
         float time = _time.process() * (1.0f + lfo.process() * _modulation);
         float echo = _line.readLinear(time);

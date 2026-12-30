@@ -84,7 +84,7 @@ void updateAudio(float *l, float *r) {
   float current_gain = gain.process();
   float current_bias = bias.process();
 
-  float output = oversampler.process(input, [=](float sample) {
+  float output = oversampler.process(input, [=](float sample) DSP_LAMBDA {
     // Octave up: with its negative half folded over, the signal repeats twice
     // as often. This leaves it above zero, so it is centred again.
     float folded = octave_filter.highPass(fabsf(sample)) * 2.0f;
