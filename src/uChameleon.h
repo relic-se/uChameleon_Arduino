@@ -87,6 +87,10 @@
 
 #define _PWM_FREQUENCY 100000
 
+// Range of the volumes of the codec in dB, below which the signal is muted
+#define _MIN_DAC_VOLUME -63.5f
+#define _MIN_PASSTHROUGH_VOLUME -30.1f
+
 #define _I2C_WIRE Wire
 #define _I2C_SPEED 400000 // fast mode (codec maximum)
 

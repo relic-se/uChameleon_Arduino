@@ -283,27 +283,32 @@ void uChameleon::updateCodec()
     if (!_needs_update) return;
     _needs_update = false;
 
-    bool dac_muted = _bypass || _mix <= 0.01 || _level <= 0.01;
+    // The wet and the dry signal share the crossfade of the mix and the law of
+    // the level, so that the balance between the two does not depend on the
+    // level. The level is a gain: half of it is 6 dB down, which is how a
+    // volume control is expected to feel. Below the range of a volume, the
+    // signal is muted.
+    float level = _level <= 0.01 ? 0.0 : _level;
+    float wet = _bypass || _mix <= 0.01 ? 0.0 : min(_mix * 2.0f, 1.0f) * level;
+    float dry = _bypass ? 1.0 : (_mix >= 0.99 ? 0.0 : min(2.0f - _mix * 2.0f, 1.0f) * level);
+    float wet_volume = wet > 0.0f ? 20.0f * log10f(wet) : -200.0f;
+    float dry_volume = dry > 0.0f ? 20.0f * log10f(dry) : -200.0f;
+
+    // Set the volume before the DAC is unmuted, so that it never plays at the
+    // previous volume
+    bool dac_muted = wet_volume < _MIN_DAC_VOLUME;
     if (dac_muted) codec.enableLeftDACMute();
-    else codec.disableLeftDACMute();
+    else codec.setLeftDACVolume(wet_volume);
     if (CHANNEL_COUNT > 1) {
         if (dac_muted) codec.enableRightDACMute();
-        else codec.disableRightDACMute();
+        else codec.setRightDACVolume(wet_volume);
+    }
+    if (!dac_muted) {
+        codec.disableLeftDACMute();
+        if (CHANNEL_COUNT > 1) codec.disableRightDACMute();
     }
 
-    float dac_volume = -63.5 * (1.0 - min(_mix * 2.0, 1.0) * _level);
-    codec.setLeftDACVolume(dac_volume);
-    if (CHANNEL_COUNT > 1) {
-        codec.setRightDACVolume(dac_volume);
-    }
-
-    // The passthrough volume only reaches -30.1 dB, below that it is muted
-    float input_volume = 0.0;
-    if (!_bypass && (_mix >= 0.99 || _level <= 0.01)) {
-        input_volume = TLV320AIC3204_VOLUME_MUTED;
-    } else if (!_bypass) {
-        input_volume = -30.1 * (1.0 - min(2.0 - _mix * 2.0, 1.0) * _level);
-    }
+    float input_volume = dry_volume < _MIN_PASSTHROUGH_VOLUME ? TLV320AIC3204_VOLUME_MUTED : dry_volume;
     codec.setLeftInputPassthroughVolume(input_volume);
     if (CHANNEL_COUNT > 1) {
         codec.setRightInputPassthroughVolume(input_volume);
