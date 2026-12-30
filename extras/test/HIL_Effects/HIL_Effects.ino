@@ -53,7 +53,7 @@
 #define TONE_LEVEL_MINIMUM -40.0f // dBFS
 #define LEVEL_TOLERANCE    1.5f   // dB
 #define LATENCY_LIMIT      480    // frames
-#define DELAY_TOLERANCE    24     // frames
+#define DELAY_TOLERANCE    8      // frames
 #define TIME_LIMIT         0.6f   // of the time for one sample
 #define RATE_LIMIT         0.01f  // of the sample rate
 #define DETECT_THRESHOLD   0.004f // of full scale
@@ -122,6 +122,15 @@ static Filter reverbTone(FILTER_LOW_PASS, 3000.0f);
 static Gate gate;
 
 static float processDistortion(float sample) { return distortion.process(sample); }
+
+// The oversampling on its own, around a function which costs next to nothing
+static Oversampler oversampler2(2), oversampler4(4);
+static float processOversampler2(float sample) {
+  return oversampler2.process(sample, [](float value) { return clampf(value, -1.0f, 1.0f); });
+}
+static float processOversampler4(float sample) {
+  return oversampler4.process(sample, [](float value) { return clampf(value, -1.0f, 1.0f); });
+}
 static float processBitCrusher(float sample) { return bitCrusher.process(sample); }
 static float processFilter(float sample) { return filter.process(sample); }
 static float processEQ(float sample) { return eqTreble.process(eqMid.process(eqBass.process(sample))); }
@@ -262,6 +271,14 @@ static void verifyDistortionClean(const Result &result) {
   check("distortion without drive: harmonics", result.residue < -30.0f, "%.1f dB", result.residue);
 }
 
+static void verifyOversampler2(const Result &result) {
+  check("oversampling of 2: level", fabsf(result.level - reference) < LEVEL_TOLERANCE, "%.1f dB", result.level - reference);
+}
+
+static void verifyOversampler4(const Result &result) {
+  check("oversampling of 4: level", fabsf(result.level - reference) < LEVEL_TOLERANCE, "%.1f dB", result.level - reference);
+}
+
 static void setupDistortionDriven() {
   distortion.setGain(24.0f);
   distortion.setDrive(1.0f);
@@ -312,9 +329,18 @@ static void setupEchoDelay() {
   echo.setModulation(0.0f);
 }
 
+// The latency of the loop is not constant: it grows by a buffer when core0 serves an interrupt of
+// the I2S late (the USB serial port can hold it up for long enough) and shrinks again when the
+// audio core falls behind. So it is measured just before and just after the delay of an effect,
+// which has to match one of the two.
+static int32_t loopBefore = 0, loopAfter = 0;
+
 static void verifyDelay(const char *name, const Result &result, int32_t expected) {
-  int32_t delay = result.latency - loopLatency;
-  check(name, result.latency > 0 && abs(delay - expected) <= DELAY_TOLERANCE, "%ld frames, expected %ld", (long) delay, (long) expected);
+  int32_t before = result.latency - loopBefore;
+  int32_t after = result.latency - loopAfter;
+  int32_t delay = abs(after - expected) < abs(before - expected) ? after : before;
+  check(name, result.latency > 0 && loopBefore > 0 && loopAfter > 0 && abs(delay - expected) <= DELAY_TOLERANCE,
+    "%ld frames, expected %ld, with the loop at %ld frames before and %ld after", (long) delay, (long) expected, (long) loopBefore, (long) loopAfter);
 }
 
 static void verifyEchoDelay(const Result &result) {
@@ -483,6 +509,8 @@ static const Case CASES[] = {
   { "loopback", nullptr, nullptr, TAIL, 1000.0f, TONE_AMPLITUDE, { 1000.0f, 3000.0f }, false, verifyLoopbackTail },
 
   { "distortion without drive", setupDistortionClean, processDistortion, STEADY, 1000.0f, TONE_AMPLITUDE, { 1000.0f, 3000.0f }, false, verifyDistortionClean },
+  { "oversampling of 2", nullptr, processOversampler2, STEADY, 1000.0f, TONE_AMPLITUDE, { 1000.0f, 3000.0f }, true, verifyOversampler2 },
+  { "oversampling of 4", nullptr, processOversampler4, STEADY, 1000.0f, TONE_AMPLITUDE, { 1000.0f, 3000.0f }, true, verifyOversampler4 },
   { "distortion with drive", setupDistortionDriven, processDistortion, STEADY, 1000.0f, TONE_AMPLITUDE, { 1000.0f, 3000.0f }, true, verifyDistortionDriven },
   { "bit crusher", setupBitCrusher, processBitCrusher, STEADY, 1000.0f, TONE_AMPLITUDE, { 1000.0f, 3000.0f }, true, verifyBitCrusher },
 
@@ -556,6 +584,7 @@ void setup(void) {
 void updateControl(size_t samples) {
   static size_t index = 0;
   static int step = 0;
+  static int32_t effectLatency = 0;
   static int wait = SETTLE;
 
   (void) samples;
@@ -596,7 +625,12 @@ void updateControl(size_t samples) {
 
     case 1:
       // Start the measurement
-      if (test.measure == BURST) {
+      if (test.measure == BURST && test.process) {
+        // The latency of the loop first, without the effect
+        processor = nullptr;
+        wait = TAIL_WAIT;
+        step = 10;
+      } else if (test.measure == BURST) {
         burstRequested = true;
         wait = SETTLE;
       } else if (test.measure == TAIL) {
@@ -630,6 +664,38 @@ void updateControl(size_t samples) {
 
       index++;
       step = 0;
+      break;
+
+    // The delay of an effect: a burst through the loop alone, one through the effect and one
+    // through the loop alone again
+
+    case 10:
+    case 12:
+    case 14:
+      burstRequested = true;
+      wait = SETTLE;
+      break;
+
+    case 11:
+      loopBefore = burstLatency;
+      burstActive = false;
+      toneEnabled = false;
+      processor = test.process;
+      wait = SETTLE;
+      break;
+
+    case 13:
+      effectLatency = burstLatency;
+      burstActive = false;
+      toneEnabled = false;
+      processor = nullptr;
+      wait = SETTLE;
+      break;
+
+    case 15:
+      loopAfter = burstLatency;
+      burstLatency = effectLatency;
+      step = 2;
       break;
 
     case 3:
