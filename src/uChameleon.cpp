@@ -133,7 +133,7 @@ bool uChameleon::begin()
     // I2S bus must be a slave before the codec starts to drive its clocks.
     if (!beginMainClock()) return false;
 
-    if (!_i2s.begin()) {
+    if (!beginI2S()) {
         stopMainClock();
         return false;
     }
@@ -160,6 +160,33 @@ bool uChameleon::begin()
     _running = true;
 
     return true;
+};
+
+bool uChameleon::beginI2S()
+{
+    #ifndef SINGLE_CORE
+    // An interrupt is served by the core which enabled it, and the one of the
+    // I2S has to be served within the time of a buffer (a third of a
+    // millisecond by default). If it is late, the output runs dry for a
+    // buffer while the input piles up, which is heard as a click and stays
+    // as extra latency. Core 0 is held up for that long by the USB serial
+    // port alone, and by whatever the sketch does there. So the I2S is
+    // started by the audio core, which does nothing else.
+    if (get_core_num() == 0) {
+        _i2s_started = false;
+        _i2s_requested = true;
+        for (uint32_t start = millis(); _i2s_requested;) {
+            if (millis() - start > _I2S_BEGIN_TIMEOUT) {
+                // The audio core is not running
+                _i2s_requested = false;
+                return false;
+            }
+        }
+        return _i2s_started;
+    }
+    #endif
+
+    return _i2s.begin();
 };
 
 bool uChameleon::beginMainClock()
@@ -434,6 +461,14 @@ static inline int32_t float_to_word(float value)
 
 void uChameleon::update()
 {
+    #ifndef SINGLE_CORE
+    // Start the I2S for begin(), which waits for it on core 0
+    if (_i2s_requested) {
+        _i2s_started = _i2s.begin();
+        _i2s_requested = false;
+    }
+    #endif
+
     if (!_running) return;
 
     if (_control_timer >= SAMPLE_RATE / CONTROL_RATE) {
