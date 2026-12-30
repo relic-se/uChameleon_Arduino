@@ -63,6 +63,13 @@
 #define _MCLK_MAX 25000000
 
 #define _PIN_ADC_MUX 22
+
+// Power save pin of the regulator of the Pico, high for its PWM mode. On the
+// boards with wifi it is a pin of the wifi chip instead, see beginPowerSupply().
+#define _PIN_SMPS_MODE 23
+#define _PIN_SMPS_MODE_WIFI 65 // pin 1 of the wifi chip, which the core numbers from 64
+#define _PIN_WIFI_CS 25 // on a board with wifi
+#define _PIN_VSYS 29    // a third of the supply voltage
 #define _PIN_ADC0 26
 #define _PIN_ADC1 27
 #define _PIN_ADC2 28
@@ -135,6 +142,7 @@ public:
 
 protected:
     void configure();
+    void beginPowerSupply();
     bool beginI2S();
     void beginLeds();
     bool beginMainClock();

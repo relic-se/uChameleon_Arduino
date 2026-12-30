@@ -121,10 +121,41 @@ void uChameleon::configure()
     _i2s.setBuffers(BUFFER_COUNT, BUFFER_SIZE / sizeof(int32_t));
 };
 
+// The regulator of the Pico saves power at light loads by switching in bursts,
+// at a rate which follows the load and falls in the middle of the audible
+// range (5 kHz to 7 kHz on the pedal). That is heard as a whine, even in true
+// bypass. Held in its PWM mode, the regulator switches at a fixed rate far
+// above what can be heard.
+void uChameleon::beginPowerSupply()
+{
+    #if defined(PICO_CYW43_SUPPORTED)
+    // On the boards with wifi the pin is on the wifi chip, which the core has
+    // started by now and reaches through the pin numbers from 64
+    pinMode(_PIN_SMPS_MODE_WIFI, OUTPUT);
+    digitalWrite(_PIN_SMPS_MODE_WIFI, HIGH);
+    #else
+    // A sketch which was built for a board without wifi may be running on one
+    // with it, where this pin turns the wifi chip on instead. There the
+    // supply voltage can not be read while GPIO 25 is low, so that it reads
+    // as next to nothing.
+    pinMode(_PIN_WIFI_CS, OUTPUT);
+    digitalWrite(_PIN_WIFI_CS, LOW);
+    delay(1);
+    analogReadResolution(_ADC_BIT_DEPTH);
+    int supply = analogRead(_PIN_VSYS);
+    pinMode(_PIN_WIFI_CS, INPUT);
+    if (supply > _ADC_MAX / 16) { // 0.6 V at the supply
+        pinMode(_PIN_SMPS_MODE, OUTPUT);
+        digitalWrite(_PIN_SMPS_MODE, HIGH);
+    }
+    #endif
+};
+
 bool uChameleon::begin()
 {
     if (_running) return false;
 
+    beginPowerSupply();
     configure();
 
     // Clock Init
