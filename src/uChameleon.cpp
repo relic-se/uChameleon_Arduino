@@ -92,14 +92,13 @@ void uChameleon::configure()
     _configured = true;
 
     analogReadResolution(_ADC_BIT_DEPTH);
-    analogWriteResolution(_ADC_BIT_DEPTH);
-    analogWriteFreq(_PWM_FREQUENCY);
 
+    // The LEDs are off until they are set, which starts their PWM
     pinMode(_PIN_LED0, OUTPUT);
-    analogWrite(_PIN_LED0, 0);
+    digitalWrite(_PIN_LED0, LOW);
 
     pinMode(_PIN_LED1, OUTPUT);
-    analogWrite(_PIN_LED1, 0);
+    digitalWrite(_PIN_LED1, LOW);
 
     // MIDI UART
     _UART_SERIAL_PORT.setRX(_PIN_UART_RX);
@@ -423,10 +422,51 @@ float uChameleon::getInputGain()
     return _input_gain;
 };
 
+// The LEDs are dimmed by switching them on and off. Some of that reaches the
+// input of the codec, more so with a guitar pickup plugged in, and whatever of
+// it is not at a multiple of the sample rate is folded down to a tone which
+// can be heard (and which a distortion makes loud). So the PWM runs at a
+// multiple of the sample rate, where it is folded down to 0 Hz, and it divides
+// the system clock by a whole number, as a fraction is made by alternating
+// between two periods.
+void uChameleon::beginLeds()
+{
+    const uint32_t sys_clk = clock_get_hz(clk_sys);
+
+    // The multiple which is closest to a whole division of the system clock.
+    // At 48 kHz and 150 MHz that is 5, exactly: 240 kHz.
+    uint32_t period = 0;
+    float error = 1.0f;
+    for (uint32_t multiple = _LED_PWM_MULTIPLE_MIN; multiple <= _LED_PWM_MULTIPLE_MAX; multiple++) {
+        float exact = (float) sys_clk / (float) (multiple * SAMPLE_RATE);
+        uint32_t whole = (uint32_t) (exact + 0.5f);
+        float distance = fabsf(exact - (float) whole) / exact;
+        if (whole >= 2 && whole <= 65536 && distance < error) {
+            error = distance;
+            period = whole;
+        }
+    }
+    if (!period) period = 1024;
+    _led_period = period;
+
+    // Both of the LEDs are on the same PWM slice
+    pwm_config config = pwm_get_default_config();
+    pwm_config_set_clkdiv_int(&config, 1);
+    pwm_config_set_wrap(&config, period - 1);
+    pwm_init(pwm_gpio_to_slice_num(_PIN_LED0), &config, false);
+    pwm_set_gpio_level(_PIN_LED0, 0);
+    pwm_set_gpio_level(_PIN_LED1, 0);
+    gpio_set_function(_PIN_LED0, GPIO_FUNC_PWM);
+    gpio_set_function(_PIN_LED1, GPIO_FUNC_PWM);
+    pwm_set_enabled(pwm_gpio_to_slice_num(_PIN_LED0), true);
+};
+
 void uChameleon::setLed(size_t index, float value)
 {
+    if (!_led_period) beginLeds();
     value = constrain(value, 0.0f, 1.0f);
-    analogWrite(index % 2 ? _PIN_LED1 : _PIN_LED0, (int) (value * _ADC_MAX));
+    // A level of the whole period keeps the LED on without switching
+    pwm_set_gpio_level(index % 2 ? _PIN_LED1 : _PIN_LED0, (uint16_t) (value * (float) _led_period + 0.5f));
 };
 
 void uChameleon::setLeds(float value)

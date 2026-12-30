@@ -85,7 +85,9 @@
 #define _POT_FIRST_READINGS 16
 #define _ADC_MAX ((1 << _ADC_BIT_DEPTH) - 1)
 
-#define _PWM_FREQUENCY 100000
+// The PWM of the LEDs runs at a multiple of the sample rate, see beginLeds()
+#define _LED_PWM_MULTIPLE_MIN 2
+#define _LED_PWM_MULTIPLE_MAX 6
 
 #define _I2C_WIRE Wire
 #define _I2C_SPEED 400000 // fast mode (codec maximum)
@@ -130,6 +132,7 @@ public:
 protected:
     void configure();
     bool beginI2S();
+    void beginLeds();
     bool beginMainClock();
     bool setMainClock(uint32_t sys_clk, uint32_t divider);
     bool beginCodec();
@@ -149,6 +152,7 @@ private:
     bool _bypass = true;
     float _mix = 0.0;
     float _level = 1.0;
+    uint32_t _led_period = 0; // system clock cycles, 0 until the PWM is set up
     bool _needs_update = true;
     float _input_gain = 0.0;
 
