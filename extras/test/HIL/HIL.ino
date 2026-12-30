@@ -251,9 +251,9 @@ void updateControl(size_t samples) {
       break;
 
     case 9:
-      // The DAC volume follows the level over 63.5 dB
+      // The level is a gain: half of it is 6 dB down
       result = analyze();
-      check("level of 0.5", fabsf((result.level - reference) + 31.75f) < LEVEL_TOLERANCE, "%.1f dB, expected -31.75 dB", result.level - reference);
+      check("level of 0.5", fabsf((result.level - reference) + 6.02f) < LEVEL_TOLERANCE, "%.1f dB, expected -6.02 dB", result.level - reference);
       uchameleon.setLevel(0.0);
       wait = SETTLE;
       break;
